@@ -259,7 +259,18 @@ def get_public_user(row):
         "strava_connected": bool(u.get("strava_refresh_token")),
         "strava_athlete_name": u.get("strava_athlete_name") or "",
         "strava_auto_upload": bool(u.get("strava_auto_upload")),
+        "shortcut_token": u.get("shortcut_token") or "",
     }
+
+
+def ensure_shortcut_token(db: DBWrapper, uid: int) -> str:
+    row = db.execute("SELECT shortcut_token FROM users WHERE id = ?", (uid,)).fetchone()
+    if row and row["shortcut_token"]:
+        return row["shortcut_token"]
+    tok = secrets.token_urlsafe(24)
+    db.execute("UPDATE users SET shortcut_token = ? WHERE id = ?", (tok, uid))
+    db.commit()
+    return tok
 
 
 def ensure_strava_access_token(db: DBWrapper, uid: int):
@@ -472,6 +483,7 @@ def api_update_profile():
 def api_dashboard():
     uid = session["user_id"]
     db = get_db()
+    ensure_shortcut_token(db, uid)
     u = get_public_user(db.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone())
     run_rows = db.execute(
         "SELECT * FROM runs WHERE user_id = ? ORDER BY run_date DESC, id DESC", (uid,)
@@ -724,6 +736,98 @@ def api_push_run_strava(run_id):
         return jsonify(result)
     except Exception as exc:
         return jsonify({"error": str(exc)}), 400
+
+
+@app.route("/api/shortcut/reset-token", methods=["POST"])
+@login_required
+def api_shortcut_reset_token():
+    uid = session["user_id"]
+    db = get_db()
+    tok = secrets.token_urlsafe(24)
+    db.execute("UPDATE users SET shortcut_token = ? WHERE id = ?", (tok, uid))
+    db.commit()
+    return jsonify({"ok": True, "shortcut_token": tok})
+
+
+@app.route("/api/shortcut/upload/<token>", methods=["POST"])
+def api_shortcut_upload_gpx(token):
+    """
+    1-Tap iPhone Apple Shortcuts Share-Sheet upload endpoint.
+    Accepts either raw GPX body (Shortcuts Request Body = File) or multipart form ('file').
+    Returns a clean plain-text message suitable directly for iOS 'Show Notification'.
+    """
+    db = get_db()
+    u = db.execute("SELECT * FROM users WHERE shortcut_token = ?", (token,)).fetchone()
+    if not u:
+        return Response("Token Shortcut tidak valid. Salin ulang URL dari Pengaturan Khaiz Fit.", status=401, mimetype="text/plain; charset=utf-8")
+
+    raw_bytes = b""
+    filename = "aolon_shortcut.gpx"
+    if "file" in request.files and request.files["file"]:
+        f = request.files["file"]
+        raw_bytes = f.read()
+        filename = f.filename or filename
+    elif request.files:
+        f = next(iter(request.files.values()))
+        raw_bytes = f.read()
+        filename = f.filename or filename
+    else:
+        raw_bytes = request.get_data() or b""
+
+    if not raw_bytes or len(raw_bytes) < 50:
+        return Response("File GPX kosong. Pastikan di Shortcut bagian Request Body dipilih 'File' -> 'Shortcut Input'.", status=400, mimetype="text/plain; charset=utf-8")
+
+    raw_text = raw_bytes.decode("utf-8", errors="replace")
+    try:
+        parsed = parse_and_convert_gpx(raw_text, filename, max_hr_ref=u["max_hr"] or 195)
+    except Exception as exc:
+        return Response(f"Gagal baca GPX: {exc}", status=400, mimetype="text/plain; charset=utf-8")
+
+    uid = u["id"]
+    now_iso = datetime.now(WIB).isoformat()
+    new_id = db.insert_returning_id(
+        """
+        INSERT INTO runs (
+            user_id, title, run_date, start_time_iso, source, distance_km,
+            moving_time_s, elapsed_time_s, avg_pace_s, avg_hr, max_hr,
+            avg_cadence, run_cadence, run_time_s, walk_time_s, elev_gain_m, calories,
+            splits_json, hr_zones_json, route_points_json, hr_series_json, cad_series_json, ele_series_json,
+            raw_gpx_filename, strava_gpx_xml, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            uid, parsed["title"], parsed["run_date"], parsed["start_time_iso"], parsed["source"],
+            parsed["distance_km"], parsed["moving_time_s"], parsed["elapsed_time_s"], parsed["avg_pace_s"],
+            parsed["avg_hr"], parsed["max_hr"], parsed["avg_cadence"], parsed["run_cadence"],
+            parsed["run_time_s"], parsed["walk_time_s"], parsed["elev_gain_m"], parsed["calories"],
+            json.dumps(parsed["splits"]), json.dumps(parsed["hr_zones"]), json.dumps(parsed["route_points"]),
+            json.dumps(parsed["hr_series"]), json.dumps(parsed["cad_series"]), json.dumps(parsed["ele_series"]),
+            parsed["raw_gpx_filename"], parsed["strava_gpx_xml"], now_iso,
+        ),
+    )
+    db.commit()
+    row = db.execute("SELECT * FROM runs WHERE id = ?", (new_id,)).fetchone()
+
+    pace_m = parsed["avg_pace_s"] // 60
+    pace_s = parsed["avg_pace_s"] % 60
+    hr_part = f" · HR {parsed['avg_hr']} bpm" if parsed["avg_hr"] else ""
+    base_msg = f"{parsed['distance_km']:.2f} km ({pace_m}:{pace_s:02d}/km{hr_part})"
+
+    if u["strava_auto_upload"] and u["strava_refresh_token"]:
+        try:
+            st = push_run_to_strava(db, uid, row)
+            if st.get("duplicate"):
+                msg = f"{base_msg} tersimpan di Khaiz Fit (di Strava sudah ada, link ditautkan)."
+            elif st.get("activity_id"):
+                msg = f"{base_msg} tersimpan di Khaiz Fit & berhasil terkirim ke Strava!"
+            else:
+                msg = f"{base_msg} tersimpan di Khaiz Fit & sedang diproses di Strava!"
+        except Exception as exc:
+            msg = f"{base_msg} tersimpan di Khaiz Fit (Strava gagal: {exc})"
+    else:
+        msg = f"{base_msg} tersimpan di Khaiz Fit!"
+
+    return Response(msg, status=200, mimetype="text/plain; charset=utf-8")
 
 
 @app.route("/api/runs/<int:run_id>/strava-gpx")

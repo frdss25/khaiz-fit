@@ -1117,6 +1117,12 @@ function openSettings(focusStrava = false) {
     dBtn.classList.add('hidden');
   }
 
+  // Populate Apple Shortcuts URL
+  const scInput = document.getElementById('shortcut-url-input');
+  if (scInput && u.shortcut_token) {
+    scInput.value = `${window.location.origin}/api/shortcut/upload/${u.shortcut_token}`;
+  }
+
   document.getElementById('settings-modal').classList.remove('hidden');
   if (focusStrava) {
     setTimeout(() => document.getElementById('strava-settings-section')?.scrollIntoView({ behavior: 'smooth' }), 60);
@@ -1153,6 +1159,27 @@ document.getElementById('btn-strava-disconnect').addEventListener('click', async
   toast('Koneksi Strava diputus.');
   await loadDashboard();
   openSettings(false);
+});
+
+document.getElementById('btn-copy-shortcut').addEventListener('click', async () => {
+  const input = document.getElementById('shortcut-url-input');
+  if (!input || !input.value) return;
+  try {
+    await navigator.clipboard.writeText(input.value);
+    toast('URL Shortcut disalin! Tinggal paste di aplikasi Shortcuts iPhone.');
+  } catch (_) {
+    input.select();
+    document.execCommand('copy');
+    toast('URL Shortcut disalin.');
+  }
+});
+
+document.getElementById('btn-reset-shortcut').addEventListener('click', async () => {
+  if (!confirm('Buat ulang URL token Shortcut? URL lama tidak akan berlaku lagi.')) return;
+  const res = await api('/api/shortcut/reset-token', { method: 'POST' });
+  APP.user.shortcut_token = res.shortcut_token;
+  document.getElementById('shortcut-url-input').value = `${window.location.origin}/api/shortcut/upload/${res.shortcut_token}`;
+  toast('Token Shortcut diperbarui.');
 });
 document.getElementById('btn-close-settings').addEventListener('click', () => {
   document.getElementById('settings-modal').classList.add('hidden');

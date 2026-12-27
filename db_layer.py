@@ -72,6 +72,7 @@ def init_schema(db: DBWrapper):
             strava_expires_at INTEGER,
             strava_athlete_name TEXT,
             strava_auto_upload INTEGER DEFAULT 0,
+            shortcut_token TEXT,
             created_at TEXT NOT NULL
         )
         """,
@@ -140,8 +141,10 @@ def init_schema(db: DBWrapper):
     for stmt in statements:
         db.execute(stmt)
 
-    # Non-destructive column migration for pre-existing local SQLite databases
-    if not db.is_pg:
+    # Non-destructive column migrations for both PostgreSQL and SQLite
+    if db.is_pg:
+        db.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS shortcut_token TEXT")
+    else:
         user_cols = {r[1] for r in db.execute("PRAGMA table_info(users)").fetchall()}
         for col, ddl in [
             ("strava_client_id", "TEXT DEFAULT ''"),
@@ -151,6 +154,7 @@ def init_schema(db: DBWrapper):
             ("strava_expires_at", "INTEGER"),
             ("strava_athlete_name", "TEXT"),
             ("strava_auto_upload", "INTEGER DEFAULT 0"),
+            ("shortcut_token", "TEXT"),
         ]:
             if col not in user_cols:
                 db.execute(f"ALTER TABLE users ADD COLUMN {col} {ddl}")
