@@ -84,6 +84,14 @@ def close_db(exc):
         db.close()
 
 
+@app.after_request
+def no_cache_api(resp):
+    if request.path.startswith("/api/"):
+        resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        resp.headers["Pragma"] = "no-cache"
+    return resp
+
+
 def init_db():
     db = DBWrapper(DB_PATH)
     try:

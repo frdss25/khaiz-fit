@@ -249,7 +249,7 @@ function buildRingSVG(pct, colorA, colorB, centerLabel, uid) {
 
 // ==================== API HELPER ====================
 async function api(url, opts = {}) {
-  const res = await fetch(url, opts);
+  const res = await fetch(url, { cache: 'no-store', ...opts });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
   return data;
@@ -301,19 +301,7 @@ document.getElementById('auth-form').addEventListener('submit', async (e) => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, password, display_name }),
     });
-    await // Check Strava OAuth return notification in URL
-(function handleStravaQuery() {
-  const sp = new URLSearchParams(window.location.search);
-  if (sp.get('strava') === 'connected') {
-    toast('Strava berhasil terhubung! Sekarang bisa kirim GPX langsung 1-klik.');
-    window.history.replaceState({}, '', '/');
-  } else if (sp.get('strava_err')) {
-    toast('Strava: ' + sp.get('strava_err'));
-    window.history.replaceState({}, '', '/');
-  }
-})();
-
-checkAuth();
+    await checkAuth();
     toast('Berhasil masuk ke dashboard.');
   } catch (err) {
     errEl.textContent = err.message;
@@ -324,19 +312,7 @@ async function doLogout() {
   await api('/api/logout', { method: 'POST' });
   document.getElementById('settings-modal').classList.add('hidden');
   APP.user = null;
-  await // Check Strava OAuth return notification in URL
-(function handleStravaQuery() {
-  const sp = new URLSearchParams(window.location.search);
-  if (sp.get('strava') === 'connected') {
-    toast('Strava berhasil terhubung! Sekarang bisa kirim GPX langsung 1-klik.');
-    window.history.replaceState({}, '', '/');
-  } else if (sp.get('strava_err')) {
-    toast('Strava: ' + sp.get('strava_err'));
-    window.history.replaceState({}, '', '/');
-  }
-})();
-
-checkAuth();
+  await checkAuth();
 }
 document.getElementById('btn-logout-side').addEventListener('click', doLogout);
 document.getElementById('btn-logout-modal').addEventListener('click', doLogout);
@@ -2052,5 +2028,35 @@ document.getElementById('btn-ig-share').addEventListener('click', async () => {
     window.history.replaceState({}, '', '/');
   }
 })();
+
+// Auto-refresh dashboard when returning to app (e.g. right after 1-Tap iPhone Shortcut)
+let _lastResumeSync = 0;
+async function syncOnResume() {
+  if (!APP.user || document.hidden) return;
+  const now = Date.now();
+  if (now - _lastResumeSync < 4000) return;
+  _lastResumeSync = now;
+  try {
+    const prevTopId = APP.dashboard?.runs?.[0]?.id ?? null;
+    const prevCount = APP.dashboard?.runs?.length ?? 0;
+    const data = await api('/api/dashboard');
+    const newTopId = data.runs?.[0]?.id ?? null;
+    if (newTopId && (newTopId !== prevTopId || data.runs.length !== prevCount)) {
+      APP.selectedRunId = newTopId;
+      APP.dashboard = data;
+      APP.user = data.user;
+      renderOverview();
+      renderRunsList();
+      APP.selectedRunDetail = data.featured_run;
+      renderRunDetail();
+      setTimeout(() => { bind3DTilt(); redrawActiveCharts(); }, 60);
+      toast('Data lari baru otomatis tersinkron!');
+    }
+  } catch (_) {}
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) syncOnResume();
+});
+window.addEventListener('focus', syncOnResume);
 
 checkAuth();
