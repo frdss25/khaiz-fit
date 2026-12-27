@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.env
+data/fitness.db
+data/.secret_key
+.DS_Store

@@ -1,0 +1,9 @@
+{
+  "name": "Khaiz Fit — Personal Running & Recomp Dashboard",
+  "short_name": "Khaiz Fit",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#090E1A",
+  "theme_color": "#090E1A",
+  "orientation": "portrait-primary"
+}

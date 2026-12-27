@@ -1,0 +1,833 @@
+import json
+import os
+import re
+import secrets
+import time
+from datetime import datetime, timedelta, timezone
+from functools import wraps
+from urllib.parse import urlencode
+
+import requests
+from flask import (
+    Flask,
+    Response,
+    g,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    session,
+)
+from werkzeug.middleware.proxy_fix import ProxyFix
+from werkzeug.security import check_password_hash, generate_password_hash
+
+from db_layer import DBWrapper, IS_POSTGRES, init_schema
+from gpx_engine import parse_and_convert_gpx
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DATA_DIR = os.path.join(BASE_DIR, "data")
+DB_PATH = os.path.join(DATA_DIR, "fitness.db")
+SECRET_PATH = os.path.join(DATA_DIR, ".secret_key")
+WIB = timezone(timedelta(hours=7))
+
+os.makedirs(DATA_DIR, exist_ok=True)
+
+
+def get_or_create_secret():
+    env_key = (os.environ.get("SECRET_KEY") or "").strip()
+    if env_key:
+        return env_key
+    if os.path.exists(SECRET_PATH):
+        with open(SECRET_PATH, "r", encoding="utf-8") as f:
+            key = f.read().strip()
+            if key:
+                return key
+    key = secrets.token_hex(32)
+    with open(SECRET_PATH, "w", encoding="utf-8") as f:
+        f.write(key)
+    return key
+
+
+app = Flask(__name__, template_folder="templates", static_folder="static")
+# Trust reverse proxy headers (X-Forwarded-Proto/Host) on Render/Koyeb so Strava OAuth uses https://
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
+app.secret_key = get_or_create_secret()
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=30)
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = bool(os.environ.get("RENDER") or os.environ.get("HTTPS_ONLY"))
+app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024  # 25 MB max GPX
+
+
+def get_db() -> DBWrapper:
+    if "db" not in g:
+        g.db = DBWrapper(DB_PATH)
+    return g.db
+
+
+@app.teardown_appcontext
+def close_db(exc):
+    db = g.pop("db", None)
+    if db is not None:
+        db.close()
+
+
+def init_db():
+    db = DBWrapper(DB_PATH)
+    try:
+        init_schema(db)
+    finally:
+        db.close()
+
+
+def seed_initial_user_and_data():
+    """Seed default personal account 'khaiz' with his real Strava + Aolon GPX data on first launch."""
+    db = DBWrapper(DB_PATH)
+    try:
+        existing = db.execute("SELECT id FROM users WHERE username = ?", ("khaiz",)).fetchone()
+        if existing:
+            return
+
+        now_iso = datetime.now(WIB).isoformat()
+        uid = db.insert_returning_id(
+            """
+            INSERT INTO users (username, display_name, password_hash, height_cm, target_weight_kg, max_hr, smoke_quota, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            ("khaiz", "Khaiz Firdaus", generate_password_hash("lari10k"), 170.0, 68.0, 195, 5, now_iso),
+        )
+
+        # 1. Seed real Dec 27 Aolon GPX if available
+        seed_gpx_path = os.path.join(DATA_DIR, "seed_2026-12-27_aolon.gpx")
+        if os.path.exists(seed_gpx_path):
+            with open(seed_gpx_path, "r", encoding="utf-8", errors="replace") as f:
+                parsed = parse_and_convert_gpx(f.read(), "2026-12-27_06-10-04_Lari_luar_ruangan.gpx", max_hr_ref=195)
+            parsed["title"] = "Lari Pagi 5K (Aolon Navi R5)"
+            db.execute(
+                """
+                INSERT INTO runs (
+                    user_id, title, run_date, start_time_iso, source, distance_km,
+                    moving_time_s, elapsed_time_s, avg_pace_s, avg_hr, max_hr,
+                    avg_cadence, run_cadence, run_time_s, walk_time_s, elev_gain_m, calories,
+                    splits_json, hr_zones_json, route_points_json, hr_series_json, cad_series_json, ele_series_json,
+                    raw_gpx_filename, strava_gpx_xml, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    uid, parsed["title"], parsed["run_date"], parsed["start_time_iso"], parsed["source"],
+                    parsed["distance_km"], parsed["moving_time_s"], parsed["elapsed_time_s"], parsed["avg_pace_s"],
+                    parsed["avg_hr"], parsed["max_hr"], parsed["avg_cadence"], parsed["run_cadence"],
+                    parsed["run_time_s"], parsed["walk_time_s"], parsed["elev_gain_m"], parsed["calories"],
+                    json.dumps(parsed["splits"]), json.dumps(parsed["hr_zones"]), json.dumps(parsed["route_points"]),
+                    json.dumps(parsed["hr_series"]), json.dumps(parsed["cad_series"]), json.dumps(parsed["ele_series"]),
+                    parsed["raw_gpx_filename"], parsed["strava_gpx_xml"], now_iso,
+                ),
+            )
+
+        # 2. Seed earlier 4 real Strava runs for complete timeline & PR history
+        historical_runs = [
+            (
+                "sebelum bobo", "2026-12-20", "2026-12-19T23:03:00Z", "Strava History",
+                3.02, 1473, 1536, 487, 8, 233,
+                [{"km": 1, "pace_s": 429, "elev_net": -5}, {"km": 2, "pace_s": 513, "elev_net": 0}, {"km": 3, "pace_s": 520, "elev_net": 5}],
+            ),
+            (
+                "kamis pagii", "2026-12-03", "2026-12-02T23:56:00Z", "Strava History",
+                6.47, 3849, 3868, 595, 25, 500,
+                [
+                    {"km": 1, "pace_s": 593, "elev_net": -5}, {"km": 2, "pace_s": 550, "elev_net": -5},
+                    {"km": 3, "pace_s": 620, "elev_net": -5}, {"km": 4, "pace_s": 619, "elev_net": 4},
+                    {"km": 5, "pace_s": 583, "elev_net": 6}, {"km": 6, "pace_s": 603, "elev_net": 1},
+                ],
+            ),
+            (
+                "SARAPAN JALAN PAGI", "2026-11-22", "2026-11-21T22:58:00Z", "Strava History",
+                5.19, 2914, 3809, 561, 16, 401,
+                [
+                    {"km": 1, "pace_s": 562, "elev_net": -4}, {"km": 2, "pace_s": 508, "elev_net": -5},
+                    {"km": 3, "pace_s": 569, "elev_net": -1}, {"km": 4, "pace_s": 652, "elev_net": 6},
+                    {"km": 5, "pace_s": 543, "elev_net": 5},
+                ],
+            ),
+            (
+                "first running", "2026-11-20", "2026-11-20T10:28:00Z", "Strava History",
+                5.90, 3219, 4010, 545, 14, 455,
+                [
+                    {"km": 1, "pace_s": 521, "elev_net": -2}, {"km": 2, "pace_s": 544, "elev_net": -7},
+                    {"km": 3, "pace_s": 555, "elev_net": -3}, {"km": 4, "pace_s": 577, "elev_net": 5},
+                    {"km": 5, "pace_s": 546, "elev_net": 7},
+                ],
+            ),
+        ]
+        for title, rdate, start_iso, src, dist, mtime, etime, pace, elev, cal, splits in historical_runs:
+            db.execute(
+                """
+                INSERT INTO runs (
+                    user_id, title, run_date, start_time_iso, source, distance_km,
+                    moving_time_s, elapsed_time_s, avg_pace_s, elev_gain_m, calories,
+                    splits_json, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (uid, title, rdate, start_iso, src, dist, mtime, etime, pace, elev, cal, json.dumps(splits), now_iso),
+            )
+
+        # 3. Seed real baseline daily log (Dec 27, 2026)
+        db.execute(
+            """
+            INSERT INTO daily_logs (user_id, log_date, weight_kg, waist_cm, sleep_minutes, vo2max, cigarettes, protein_ok, notes, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (uid, "2026-12-27", 75.0, None, 310, 40, 5, 1, "Debut Aolon Navi R5 — PR 5K baru, sarapan ikan bandeng!", now_iso),
+        )
+        db.commit()
+    finally:
+        db.close()
+
+
+def login_required(fn):
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        uid = session.get("user_id")
+        if not uid:
+            return jsonify({"error": "Silakan login terlebih dahulu"}), 401
+        return fn(*args, **kwargs)
+    return wrapper
+
+
+def serialize_run_summary(row):
+    r = dict(row)
+    return {
+        "id": r["id"],
+        "title": r["title"],
+        "run_date": r["run_date"],
+        "start_time_iso": r["start_time_iso"],
+        "source": r["source"],
+        "distance_km": r["distance_km"],
+        "moving_time_s": r["moving_time_s"],
+        "elapsed_time_s": r["elapsed_time_s"],
+        "avg_pace_s": r["avg_pace_s"],
+        "avg_hr": r["avg_hr"],
+        "max_hr": r["max_hr"],
+        "avg_cadence": r["avg_cadence"],
+        "run_cadence": r["run_cadence"],
+        "run_time_s": r["run_time_s"],
+        "walk_time_s": r["walk_time_s"],
+        "elev_gain_m": r["elev_gain_m"],
+        "calories": r["calories"],
+        "splits": json.loads(r["splits_json"] or "[]"),
+        "hr_zones": json.loads(r["hr_zones_json"] or "[]"),
+        "has_strava_gpx": bool(r["strava_gpx_xml"]),
+        "strava_activity_id": r.get("strava_activity_id"),
+        "has_map": len(json.loads(r["route_points_json"] or "[]")) > 1,
+    }
+
+
+def serialize_run_detail(row):
+    r = dict(row)
+    data = serialize_run_summary(r)
+    data["route_points"] = json.loads(r["route_points_json"] or "[]")
+    data["hr_series"] = json.loads(r["hr_series_json"] or "[]")
+    data["cad_series"] = json.loads(r["cad_series_json"] or "[]")
+    data["ele_series"] = json.loads(r["ele_series_json"] or "[]")
+    return data
+
+
+def get_public_user(row):
+    u = dict(row)
+    return {
+        "id": u["id"],
+        "username": u["username"],
+        "display_name": u["display_name"],
+        "height_cm": u["height_cm"],
+        "target_weight_kg": u["target_weight_kg"],
+        "max_hr": u["max_hr"],
+        "smoke_quota": u["smoke_quota"],
+        "strava_client_id": u.get("strava_client_id") or "",
+        "strava_has_secret": bool(u.get("strava_client_secret")),
+        "strava_connected": bool(u.get("strava_refresh_token")),
+        "strava_athlete_name": u.get("strava_athlete_name") or "",
+        "strava_auto_upload": bool(u.get("strava_auto_upload")),
+    }
+
+
+def ensure_strava_access_token(db: DBWrapper, uid: int):
+    u = db.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
+    if not u or not u["strava_refresh_token"] or not u["strava_client_id"] or not u["strava_client_secret"]:
+        raise RuntimeError("Akun Strava belum terhubung. Hubungkan dulu di Pengaturan.")
+    now_ts = int(time.time())
+    if u["strava_access_token"] and u["strava_expires_at"] and (u["strava_expires_at"] - now_ts) > 120:
+        return u["strava_access_token"]
+    resp = requests.post(
+        "https://www.strava.com/oauth/token",
+        data={
+            "client_id": u["strava_client_id"],
+            "client_secret": u["strava_client_secret"],
+            "grant_type": "refresh_token",
+            "refresh_token": u["strava_refresh_token"],
+        },
+        timeout=20,
+    )
+    if not resp.ok:
+        raise RuntimeError(f"Gagal refresh token Strava (HTTP {resp.status_code}). Coba hubungkan ulang di Pengaturan.")
+    tok = resp.json()
+    db.execute(
+        "UPDATE users SET strava_access_token=?, strava_refresh_token=?, strava_expires_at=? WHERE id=?",
+        (tok["access_token"], tok.get("refresh_token", u["strava_refresh_token"]), tok.get("expires_at", now_ts + 18000), uid),
+    )
+    db.commit()
+    return tok["access_token"]
+
+
+def push_run_to_strava(db: DBWrapper, uid: int, run_row):
+    if not run_row["strava_gpx_xml"]:
+        raise RuntimeError("Aktivitas ini tidak memiliki file GPX untuk dikirim ke Strava.")
+    token = ensure_strava_access_token(db, uid)
+    safe_name = "".join(c if c.isalnum() or c in ("-", "_") else "_" for c in run_row["title"]).strip("_")
+    filename = f"{run_row['run_date']}_{safe_name or 'Run'}.gpx"
+
+    up_resp = requests.post(
+        "https://www.strava.com/api/v3/uploads",
+        headers={"Authorization": f"Bearer {token}"},
+        files={"file": (filename, run_row["strava_gpx_xml"].encode("utf-8"), "application/gpx+xml")},
+        data={
+            "data_type": "gpx",
+            "name": run_row["title"],
+            "sport_type": "Run",
+            "description": "Recorded with Aolon Navi R5 · Synced via Khaiz Fit",
+        },
+        timeout=30,
+    )
+    if not up_resp.ok:
+        detail = up_resp.text[:200]
+        try:
+            detail = up_resp.json().get("message") or detail
+        except Exception:
+            pass
+        raise RuntimeError(f"Strava menolak upload (HTTP {up_resp.status_code}): {detail}")
+
+    up_data = up_resp.json()
+    upload_id = up_data.get("id")
+    activity_id = up_data.get("activity_id")
+    err_msg = up_data.get("error")
+
+    for _ in range(7):
+        if activity_id or err_msg or not upload_id:
+            break
+        time.sleep(1.5)
+        st = requests.get(
+            f"https://www.strava.com/api/v3/uploads/{upload_id}",
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=15,
+        )
+        if st.ok:
+            sdata = st.json()
+            activity_id = sdata.get("activity_id")
+            err_msg = sdata.get("error")
+
+    if err_msg:
+        m = re.search(r"duplicate of activity (\d+)", err_msg, re.IGNORECASE)
+        if m:
+            dup_id = m.group(1)
+            db.execute("UPDATE runs SET strava_activity_id=? WHERE id=?", (dup_id, run_row["id"]))
+            db.commit()
+            return {
+                "ok": True,
+                "duplicate": True,
+                "activity_id": dup_id,
+                "url": f"https://www.strava.com/activities/{dup_id}",
+                "message": f"Aktivitas ini sudah ada di Strava (ID {dup_id}). Link sudah ditautkan!",
+            }
+        raise RuntimeError(f"Strava error: {err_msg}")
+
+    if activity_id:
+        aid_str = str(activity_id)
+        db.execute("UPDATE runs SET strava_activity_id=? WHERE id=?", (aid_str, run_row["id"]))
+        db.commit()
+        return {
+            "ok": True,
+            "activity_id": aid_str,
+            "url": f"https://www.strava.com/activities/{aid_str}",
+            "message": "Berhasil terkirim langsung ke Strava lengkap dengan HR & Cadence!",
+        }
+
+    return {
+        "ok": True,
+        "pending": True,
+        "upload_id": upload_id,
+        "message": "File diterima Strava dan sedang diproses — cek feed Strava dalam beberapa detik!",
+    }
+
+
+# ==================== ROUTES ====================
+@app.route("/healthz")
+def healthz():
+    return jsonify({"status": "ok", "db": "postgres" if IS_POSTGRES else "sqlite"})
+
+
+@app.route("/")
+def index():
+    return render_template("index.html")
+
+
+@app.route("/api/me")
+def api_me():
+    uid = session.get("user_id")
+    if not uid:
+        return jsonify({"authenticated": False})
+    db = get_db()
+    u = db.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
+    if not u:
+        session.clear()
+        return jsonify({"authenticated": False})
+    return jsonify({"authenticated": True, "user": get_public_user(u)})
+
+
+@app.route("/api/login", methods=["POST"])
+def api_login():
+    data = request.get_json(silent=True) or {}
+    username = (data.get("username") or "").strip().lower()
+    password = data.get("password") or ""
+    db = get_db()
+    u = db.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
+    if not u or not check_password_hash(u["password_hash"], password):
+        return jsonify({"error": "Username atau password salah."}), 401
+    session.permanent = True
+    session["user_id"] = u["id"]
+    return jsonify({"ok": True, "user": get_public_user(u)})
+
+
+@app.route("/api/register", methods=["POST"])
+def api_register():
+    data = request.get_json(silent=True) or {}
+    username = (data.get("username") or "").strip().lower()
+    display_name = (data.get("display_name") or username).strip()
+    password = data.get("password") or ""
+    if len(username) < 3 or len(password) < 4:
+        return jsonify({"error": "Username min 3 huruf & password min 4 karakter."}), 400
+    db = get_db()
+    if db.execute("SELECT id FROM users WHERE username = ?", (username,)).fetchone():
+        return jsonify({"error": "Username sudah dipakai."}), 409
+    now_iso = datetime.now(WIB).isoformat()
+    uid = db.insert_returning_id(
+        "INSERT INTO users (username, display_name, password_hash, created_at) VALUES (?, ?, ?, ?)",
+        (username, display_name, generate_password_hash(password), now_iso),
+    )
+    db.commit()
+    session.permanent = True
+    session["user_id"] = uid
+    return jsonify({"ok": True})
+
+
+@app.route("/api/logout", methods=["POST"])
+def api_logout():
+    session.clear()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/profile", methods=["PUT"])
+@login_required
+def api_update_profile():
+    uid = session["user_id"]
+    data = request.get_json(silent=True) or {}
+    db = get_db()
+    u = db.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
+    display_name = (data.get("display_name") or u["display_name"]).strip()
+    height_cm = float(data.get("height_cm") or u["height_cm"])
+    target_weight_kg = float(data.get("target_weight_kg") or u["target_weight_kg"])
+    max_hr = int(data.get("max_hr") or u["max_hr"])
+    smoke_quota = int(data.get("smoke_quota") if data.get("smoke_quota") is not None else u["smoke_quota"])
+
+    db.execute(
+        "UPDATE users SET display_name=?, height_cm=?, target_weight_kg=?, max_hr=?, smoke_quota=? WHERE id=?",
+        (display_name, height_cm, target_weight_kg, max_hr, smoke_quota, uid),
+    )
+    new_pw = (data.get("new_password") or "").strip()
+    if new_pw:
+        if len(new_pw) < 4:
+            return jsonify({"error": "Password baru minimal 4 karakter."}), 400
+        db.execute("UPDATE users SET password_hash=? WHERE id=?", (generate_password_hash(new_pw), uid))
+    db.commit()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/dashboard")
+@login_required
+def api_dashboard():
+    uid = session["user_id"]
+    db = get_db()
+    u = get_public_user(db.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone())
+    run_rows = db.execute(
+        "SELECT * FROM runs WHERE user_id = ? ORDER BY run_date DESC, id DESC", (uid,)
+    ).fetchall()
+    runs = [serialize_run_summary(r) for r in run_rows]
+
+    log_rows = db.execute(
+        "SELECT * FROM daily_logs WHERE user_id = ? ORDER BY log_date DESC LIMIT 60", (uid,)
+    ).fetchall()
+    daily_logs = [dict(r) for r in log_rows]
+
+    workout_rows = db.execute(
+        "SELECT * FROM workout_logs WHERE user_id = ? ORDER BY log_date DESC LIMIT 30", (uid,)
+    ).fetchall()
+    workouts = [
+        {
+            "id": r["id"],
+            "log_date": r["log_date"],
+            "session_key": r["session_key"],
+            "completed_sets": json.loads(r["completed_sets_json"] or "{}"),
+            "weights": json.loads(r["weights_json"] or "{}"),
+            "notes": r["notes"],
+        }
+        for r in workout_rows
+    ]
+
+    total_km = round(sum(r["distance_km"] for r in runs), 2)
+    longest_run = max((r["distance_km"] for r in runs), default=0.0)
+    runs_5k = [r for r in runs if r["distance_km"] >= 4.95]
+    best_5k_pace = min((r["avg_pace_s"] for r in runs_5k if r["avg_pace_s"] > 0), default=None)
+    best_5k_time = int(best_5k_pace * 5) if best_5k_pace else None
+    fastest_km = None
+    for r in runs:
+        for sp in r["splits"]:
+            ps = sp.get("pace_s")
+            if ps and (fastest_km is None or ps < fastest_km):
+                fastest_km = ps
+
+    latest_weight = next((l["weight_kg"] for l in daily_logs if l["weight_kg"] is not None), 75.0)
+    latest_sleep = next((l["sleep_minutes"] for l in daily_logs if l["sleep_minutes"] is not None), None)
+    latest_vo2 = next((l["vo2max"] for l in daily_logs if l["vo2max"] is not None), None)
+    today_str = datetime.now(WIB).strftime("%Y-%m-%d")
+    today_log = next((l for l in daily_logs if l["log_date"] == today_str), None)
+    latest_cigs = today_log["cigarettes"] if (today_log and today_log["cigarettes"] is not None) else (
+        next((l["cigarettes"] for l in daily_logs if l["cigarettes"] is not None), None)
+    )
+
+    featured_run = serialize_run_detail(run_rows[0]) if run_rows else None
+
+    return jsonify({
+        "user": u,
+        "today": today_str,
+        "kpis": {
+            "total_runs": len(runs),
+            "total_km": total_km,
+            "longest_km": longest_run,
+            "best_5k_time_s": best_5k_time,
+            "fastest_1k_s": fastest_km,
+            "latest_weight": latest_weight,
+            "bmi": round(latest_weight / ((u["height_cm"] / 100.0) ** 2), 1) if latest_weight else None,
+            "latest_sleep_min": latest_sleep,
+            "latest_vo2max": latest_vo2,
+            "latest_cigs": latest_cigs,
+        },
+        "runs": runs,
+        "featured_run": featured_run,
+        "daily_logs": daily_logs,
+        "workouts": workouts,
+    })
+
+
+@app.route("/api/runs/<int:run_id>", methods=["GET"])
+@login_required
+def api_run_detail(run_id):
+    uid = session["user_id"]
+    db = get_db()
+    row = db.execute("SELECT * FROM runs WHERE id = ? AND user_id = ?", (run_id, uid)).fetchone()
+    if not row:
+        return jsonify({"error": "Aktivitas tidak ditemukan."}), 404
+    return jsonify(serialize_run_detail(row))
+
+
+@app.route("/api/runs/<int:run_id>", methods=["DELETE"])
+@login_required
+def api_run_delete(run_id):
+    uid = session["user_id"]
+    db = get_db()
+    db.execute("DELETE FROM runs WHERE id = ? AND user_id = ?", (run_id, uid))
+    db.commit()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/runs/upload-gpx", methods=["POST"])
+@login_required
+def api_upload_gpx():
+    uid = session["user_id"]
+    if "file" not in request.files:
+        return jsonify({"error": "File GPX tidak ditemukan."}), 400
+    f = request.files["file"]
+    if not f.filename:
+        return jsonify({"error": "Nama file kosong."}), 400
+    raw_text = f.read().decode("utf-8", errors="replace")
+    custom_title = (request.form.get("title") or "").strip()
+
+    db = get_db()
+    u = db.execute("SELECT max_hr FROM users WHERE id = ?", (uid,)).fetchone()
+    try:
+        parsed = parse_and_convert_gpx(raw_text, f.filename, max_hr_ref=u["max_hr"] or 195)
+    except Exception as exc:
+        return jsonify({"error": f"Gagal baca GPX: {exc}"}), 400
+
+    if custom_title:
+        old_title = parsed["title"]
+        parsed["title"] = custom_title
+        parsed["strava_gpx_xml"] = parsed["strava_gpx_xml"].replace(
+            f"<name>{old_title}</name>", f"<name>{custom_title}</name>", 1
+        )
+
+    now_iso = datetime.now(WIB).isoformat()
+    new_id = db.insert_returning_id(
+        """
+        INSERT INTO runs (
+            user_id, title, run_date, start_time_iso, source, distance_km,
+            moving_time_s, elapsed_time_s, avg_pace_s, avg_hr, max_hr,
+            avg_cadence, run_cadence, run_time_s, walk_time_s, elev_gain_m, calories,
+            splits_json, hr_zones_json, route_points_json, hr_series_json, cad_series_json, ele_series_json,
+            raw_gpx_filename, strava_gpx_xml, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            uid, parsed["title"], parsed["run_date"], parsed["start_time_iso"], parsed["source"],
+            parsed["distance_km"], parsed["moving_time_s"], parsed["elapsed_time_s"], parsed["avg_pace_s"],
+            parsed["avg_hr"], parsed["max_hr"], parsed["avg_cadence"], parsed["run_cadence"],
+            parsed["run_time_s"], parsed["walk_time_s"], parsed["elev_gain_m"], parsed["calories"],
+            json.dumps(parsed["splits"]), json.dumps(parsed["hr_zones"]), json.dumps(parsed["route_points"]),
+            json.dumps(parsed["hr_series"]), json.dumps(parsed["cad_series"]), json.dumps(parsed["ele_series"]),
+            parsed["raw_gpx_filename"], parsed["strava_gpx_xml"], now_iso,
+        ),
+    )
+    db.commit()
+    row = db.execute("SELECT * FROM runs WHERE id = ?", (new_id,)).fetchone()
+
+    strava_status = None
+    u_row = db.execute("SELECT strava_auto_upload, strava_refresh_token FROM users WHERE id = ?", (uid,)).fetchone()
+    if u_row and u_row["strava_auto_upload"] and u_row["strava_refresh_token"]:
+        try:
+            strava_status = push_run_to_strava(db, uid, row)
+            row = db.execute("SELECT * FROM runs WHERE id = ?", (new_id,)).fetchone()
+        except Exception as exc:
+            strava_status = {"ok": False, "error": str(exc)}
+
+    return jsonify({"ok": True, "run": serialize_run_detail(row), "strava": strava_status})
+
+
+@app.route("/api/strava/config", methods=["POST"])
+@login_required
+def api_strava_config():
+    uid = session["user_id"]
+    d = request.get_json(silent=True) or {}
+    db = get_db()
+    u = db.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
+    client_id = (d.get("client_id") or "").strip()
+    client_secret = (d.get("client_secret") or "").strip() or (u["strava_client_secret"] or "")
+    auto_upload = 1 if d.get("auto_upload") else 0
+    if not client_id or not client_secret:
+        return jsonify({"error": "Isi Client ID dan Client Secret dari strava.com/settings/api."}), 400
+    db.execute(
+        "UPDATE users SET strava_client_id=?, strava_client_secret=?, strava_auto_upload=? WHERE id=?",
+        (client_id, client_secret, auto_upload, uid),
+    )
+    db.commit()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/strava/connect")
+@login_required
+def api_strava_connect():
+    uid = session["user_id"]
+    db = get_db()
+    u = db.execute("SELECT strava_client_id, strava_client_secret FROM users WHERE id = ?", (uid,)).fetchone()
+    if not u or not u["strava_client_id"] or not u["strava_client_secret"]:
+        return redirect("/?strava_err=Isi+Client+ID+dan+Secret+dulu+di+Pengaturan")
+    callback_url = request.host_url.rstrip("/") + "/api/strava/callback"
+    params = urlencode({
+        "client_id": u["strava_client_id"],
+        "response_type": "code",
+        "redirect_uri": callback_url,
+        "approval_prompt": "force",
+        "scope": "read,activity:write,activity:read_all",
+    })
+    return redirect(f"https://www.strava.com/oauth/authorize?{params}")
+
+
+@app.route("/api/strava/callback")
+@login_required
+def api_strava_callback():
+    uid = session["user_id"]
+    err = request.args.get("error")
+    code = request.args.get("code")
+    if err or not code:
+        return redirect(f"/?strava_err={err or 'Otorisasi+dibatalkan'}")
+    db = get_db()
+    u = db.execute("SELECT strava_client_id, strava_client_secret FROM users WHERE id = ?", (uid,)).fetchone()
+    resp = requests.post(
+        "https://www.strava.com/oauth/token",
+        data={
+            "client_id": u["strava_client_id"],
+            "client_secret": u["strava_client_secret"],
+            "code": code,
+            "grant_type": "authorization_code",
+        },
+        timeout=20,
+    )
+    if not resp.ok:
+        return redirect("/?strava_err=Gagal+tukar+token+Strava.+Cek+Client+ID+%26+Secret")
+    tok = resp.json()
+    ath = tok.get("athlete") or {}
+    ath_name = f"{ath.get('firstname', '')} {ath.get('lastname', '')}".strip() or ath.get("username") or "Terhubung"
+    db.execute(
+        "UPDATE users SET strava_access_token=?, strava_refresh_token=?, strava_expires_at=?, strava_athlete_name=? WHERE id=?",
+        (tok["access_token"], tok["refresh_token"], tok.get("expires_at", 0), ath_name, uid),
+    )
+    db.commit()
+    return redirect("/?strava=connected")
+
+
+@app.route("/api/strava/disconnect", methods=["POST"])
+@login_required
+def api_strava_disconnect():
+    uid = session["user_id"]
+    db = get_db()
+    db.execute(
+        "UPDATE users SET strava_access_token=NULL, strava_refresh_token=NULL, strava_expires_at=NULL, strava_athlete_name=NULL, strava_auto_upload=0 WHERE id=?",
+        (uid,),
+    )
+    db.commit()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/runs/<int:run_id>/push-strava", methods=["POST"])
+@login_required
+def api_push_run_strava(run_id):
+    uid = session["user_id"]
+    db = get_db()
+    row = db.execute("SELECT * FROM runs WHERE id = ? AND user_id = ?", (run_id, uid)).fetchone()
+    if not row:
+        return jsonify({"error": "Aktivitas tidak ditemukan."}), 404
+    try:
+        result = push_run_to_strava(db, uid, row)
+        return jsonify(result)
+    except Exception as exc:
+        return jsonify({"error": str(exc)}), 400
+
+
+@app.route("/api/runs/<int:run_id>/strava-gpx")
+@login_required
+def api_download_strava_gpx(run_id):
+    uid = session["user_id"]
+    db = get_db()
+    row = db.execute(
+        "SELECT title, run_date, strava_gpx_xml FROM runs WHERE id = ? AND user_id = ?", (run_id, uid)
+    ).fetchone()
+    if not row or not row["strava_gpx_xml"]:
+        return jsonify({"error": "File GPX Strava-Ready tidak tersedia untuk aktivitas ini."}), 404
+    safe_name = "".join(c if c.isalnum() or c in ("-", "_") else "_" for c in row["title"]).strip("_")
+    dl_name = f"{row['run_date']}_{safe_name or 'Run'}_StravaReady.gpx"
+    return Response(
+        row["strava_gpx_xml"],
+        mimetype="application/gpx+xml",
+        headers={"Content-Disposition": f'attachment; filename="{dl_name}"'},
+    )
+
+
+@app.route("/api/daily-logs", methods=["POST"])
+@login_required
+def api_save_daily_log():
+    uid = session["user_id"]
+    d = request.get_json(silent=True) or {}
+    log_date = (d.get("log_date") or datetime.now(WIB).strftime("%Y-%m-%d")).strip()
+
+    def opt_float(v):
+        return None if v in (None, "") else float(v)
+
+    def opt_int(v):
+        return None if v in (None, "") else int(v)
+
+    db = get_db()
+    existing = db.execute(
+        "SELECT * FROM daily_logs WHERE user_id = ? AND log_date = ?", (uid, log_date)
+    ).fetchone()
+
+    weight_kg = opt_float(d.get("weight_kg")) if "weight_kg" in d else (existing["weight_kg"] if existing else None)
+    waist_cm = opt_float(d.get("waist_cm")) if "waist_cm" in d else (existing["waist_cm"] if existing else None)
+    sleep_min = opt_int(d.get("sleep_minutes")) if "sleep_minutes" in d else (existing["sleep_minutes"] if existing else None)
+    vo2max = opt_int(d.get("vo2max")) if "vo2max" in d else (existing["vo2max"] if existing else None)
+    cigarettes = opt_int(d.get("cigarettes")) if "cigarettes" in d else (existing["cigarettes"] if existing else None)
+    protein_ok = (1 if d.get("protein_ok") else 0) if "protein_ok" in d else (existing["protein_ok"] if existing else 0)
+    notes = (d.get("notes") if "notes" in d else (existing["notes"] if existing else "")) or ""
+    now_iso = datetime.now(WIB).isoformat()
+
+    db.execute(
+        """
+        INSERT INTO daily_logs (user_id, log_date, weight_kg, waist_cm, sleep_minutes, vo2max, cigarettes, protein_ok, notes, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(user_id, log_date) DO UPDATE SET
+            weight_kg=excluded.weight_kg,
+            waist_cm=excluded.waist_cm,
+            sleep_minutes=excluded.sleep_minutes,
+            vo2max=excluded.vo2max,
+            cigarettes=excluded.cigarettes,
+            protein_ok=excluded.protein_ok,
+            notes=excluded.notes,
+            updated_at=excluded.updated_at
+        """,
+        (uid, log_date, weight_kg, waist_cm, sleep_min, vo2max, cigarettes, protein_ok, notes, now_iso),
+    )
+    db.commit()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/workouts", methods=["POST"])
+@login_required
+def api_save_workout():
+    uid = session["user_id"]
+    d = request.get_json(silent=True) or {}
+    log_date = (d.get("log_date") or datetime.now(WIB).strftime("%Y-%m-%d")).strip()
+    session_key = (d.get("session_key") or "strength_a").strip()
+    completed_sets = json.dumps(d.get("completed_sets") or {})
+    weights = json.dumps(d.get("weights") or {})
+    notes = (d.get("notes") or "").strip()
+    now_iso = datetime.now(WIB).isoformat()
+
+    db = get_db()
+    db.execute(
+        """
+        INSERT INTO workout_logs (user_id, log_date, session_key, completed_sets_json, weights_json, notes, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(user_id, log_date, session_key) DO UPDATE SET
+            completed_sets_json=excluded.completed_sets_json,
+            weights_json=excluded.weights_json,
+            notes=excluded.notes,
+            updated_at=excluded.updated_at
+        """,
+        (uid, log_date, session_key, completed_sets, weights, notes, now_iso),
+    )
+    db.commit()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/export-backup")
+@login_required
+def api_export_backup():
+    uid = session["user_id"]
+    db = get_db()
+    payload = {
+        "exported_at": datetime.now(WIB).isoformat(),
+        "runs": [serialize_run_summary(r) for r in db.execute("SELECT * FROM runs WHERE user_id = ? ORDER BY run_date DESC", (uid,)).fetchall()],
+        "daily_logs": [dict(r) for r in db.execute("SELECT * FROM daily_logs WHERE user_id = ? ORDER BY log_date DESC", (uid,)).fetchall()],
+        "workouts": [dict(r) for r in db.execute("SELECT * FROM workout_logs WHERE user_id = ? ORDER BY log_date DESC", (uid,)).fetchall()],
+    }
+    return Response(
+        json.dumps(payload, indent=2, ensure_ascii=False),
+        mimetype="application/json",
+        headers={"Content-Disposition": 'attachment; filename="khaiz_fitness_backup.json"'},
+    )
+
+
+# Always initialize schema & seed on import (so Gunicorn workers on Render/Koyeb bootstrap automatically)
+init_db()
+seed_initial_user_and_data()
+
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", "5050"))
+    print(f"Khaiz Fitness Dashboard ({'PostgreSQL' if IS_POSTGRES else 'SQLite'}) running on http://0.0.0.0:{port}")
+    app.run(host="0.0.0.0", port=port, debug=False)
