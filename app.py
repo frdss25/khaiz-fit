@@ -371,6 +371,11 @@ def push_run_to_strava(db: DBWrapper, uid: int, run_row):
 
 
 # ==================== ROUTES ====================
+@app.route("/favicon.ico")
+def favicon():
+    return app.send_static_file("icons/favicon.ico")
+
+
 @app.route("/healthz")
 def healthz():
     return jsonify({"status": "ok", "db": "postgres" if IS_POSTGRES else "sqlite"})
