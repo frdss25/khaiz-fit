@@ -763,19 +763,59 @@ def api_shortcut_upload_gpx(token):
 
     raw_bytes = b""
     filename = "aolon_shortcut.gpx"
-    if "file" in request.files and request.files["file"]:
-        f = request.files["file"]
-        raw_bytes = f.read()
-        filename = f.filename or filename
-    elif request.files:
-        f = next(iter(request.files.values()))
-        raw_bytes = f.read()
-        filename = f.filename or filename
+    content_type = (request.content_type or "").lower()
+
+    # IMPORTANT: Read raw body with cache=True FIRST!
+    # Apple Shortcuts often sends Request Body = File for .gpx with
+    # Content-Type: application/x-www-form-urlencoded; touching request.files
+    # before get_data(cache=True) causes Werkzeug to drain wsgi.input into
+    # request.form and makes request.get_data() return b""!
+    cached_raw = request.get_data(cache=True) or b""
+
+    if "multipart/form-data" in content_type:
+        if "file" in request.files and request.files["file"]:
+            f = request.files["file"]
+            raw_bytes = f.read()
+            filename = f.filename or filename
+        elif request.files:
+            f = next(iter(request.files.values()))
+            raw_bytes = f.read()
+            filename = f.filename or filename
+        elif request.form:
+            for k, v in request.form.items():
+                cand = v if len(v) >= len(k) else k
+                if "<gpx" in cand or "<trkpt" in cand or len(cand) > len(raw_bytes):
+                    raw_bytes = cand.encode("utf-8")
     else:
-        raw_bytes = request.get_data() or b""
+        raw_bytes = cached_raw
+        # Fallback if Shortcuts sent a form-encoded field containing GPX XML
+        if (not raw_bytes or (b"<gpx" not in raw_bytes and b"<trkpt" not in raw_bytes)) and request.form:
+            for k, v in request.form.items():
+                for piece in (v, k):
+                    if piece and ("<gpx" in piece or "<trkpt" in piece):
+                        raw_bytes = piece.encode("utf-8")
+                        break
+
+    # Handle case where Aolon/iOS wraps GPX inside a ZIP archive
+    if raw_bytes[:2] == b"PK":
+        try:
+            import io
+            import zipfile
+            with zipfile.ZipFile(io.BytesIO(raw_bytes)) as zf:
+                gpx_names = [n for n in zf.namelist() if n.lower().endswith(".gpx")]
+                if gpx_names:
+                    filename = os.path.basename(gpx_names[0]) or filename
+                    raw_bytes = zf.read(gpx_names[0])
+        except Exception:
+            pass
 
     if not raw_bytes or len(raw_bytes) < 50:
-        return Response("File GPX kosong. Pastikan di Shortcut bagian Request Body dipilih 'File' -> 'Shortcut Input'.", status=400, mimetype="text/plain; charset=utf-8")
+        ct_short = (request.content_type or "none").split(";")[0]
+        return Response(
+            f"File GPX kosong ({len(raw_bytes)}B, ct={ct_short}). Pastikan yang di-share file .gpx (bukan gambar/teks).",
+            status=400,
+            mimetype="text/plain; charset=utf-8",
+        )
 
     raw_text = raw_bytes.decode("utf-8", errors="replace")
     try:
