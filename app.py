@@ -30,7 +30,10 @@ DB_PATH = os.path.join(DATA_DIR, "fitness.db")
 SECRET_PATH = os.path.join(DATA_DIR, ".secret_key")
 WIB = timezone(timedelta(hours=7))
 
-os.makedirs(DATA_DIR, exist_ok=True)
+try:
+    os.makedirs(DATA_DIR, exist_ok=True)
+except OSError:
+    pass
 
 
 def get_or_create_secret():
@@ -43,19 +46,28 @@ def get_or_create_secret():
             if key:
                 return key
     key = secrets.token_hex(32)
-    with open(SECRET_PATH, "w", encoding="utf-8") as f:
-        f.write(key)
+    try:
+        with open(SECRET_PATH, "w", encoding="utf-8") as f:
+            f.write(key)
+    except OSError:
+        pass
     return key
 
 
-app = Flask(__name__, template_folder="templates", static_folder="static")
-# Trust reverse proxy headers (X-Forwarded-Proto/Host) on Render/Koyeb so Strava OAuth uses https://
+app = Flask(
+    __name__,
+    template_folder=os.path.join(BASE_DIR, "templates"),
+    static_folder=os.path.join(BASE_DIR, "static"),
+)
+# Trust reverse proxy headers (X-Forwarded-Proto/Host) on Vercel/Render so Strava OAuth uses https://
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 app.secret_key = get_or_create_secret()
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=30)
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
-app.config["SESSION_COOKIE_SECURE"] = bool(os.environ.get("RENDER") or os.environ.get("HTTPS_ONLY"))
+app.config["SESSION_COOKIE_SECURE"] = bool(
+    os.environ.get("VERCEL") or os.environ.get("RENDER") or os.environ.get("HTTPS_ONLY")
+)
 app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024  # 25 MB max GPX
 
 
@@ -822,9 +834,10 @@ def api_export_backup():
     )
 
 
-# Always initialize schema & seed on import (so Gunicorn workers on Render/Koyeb bootstrap automatically)
-init_db()
-seed_initial_user_and_data()
+# Always initialize schema & seed on import (so Vercel / Gunicorn bootstrap automatically)
+if IS_POSTGRES or not os.environ.get("VERCEL"):
+    init_db()
+    seed_initial_user_and_data()
 
 
 if __name__ == "__main__":
