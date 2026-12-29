@@ -1138,6 +1138,140 @@ tr:last-child td { border-bottom: none; }
   pointer-events: none;
 }
 
+/* ==================== STARK EDITION: ARC REACTOR + J.A.R.V.I.S. HUD + IRON MAN ==================== */
+@keyframes arcSpinCW  { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes arcSpinCCW { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
+@keyframes arcCorePulse {
+  0%, 100% { opacity: 0.78; transform: scale(0.95); }
+  50%      { opacity: 1;    transform: scale(1.07); }
+}
+@keyframes jarvisScan {
+  0%   { transform: translateY(-120%); opacity: 0; }
+  20%  { opacity: 0.38; }
+  80%  { opacity: 0.38; }
+  100% { transform: translateY(240%); opacity: 0; }
+}
+.arc-reactor-btn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  width: 84px;
+  height: 84px;
+  flex-shrink: 0;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 0 14px rgba(125, 211, 252, 0.45));
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease;
+}
+.arc-reactor-btn:hover {
+  transform: scale(1.07);
+  filter: drop-shadow(0 0 22px rgba(125, 211, 252, 0.75));
+}
+.arc-reactor-btn:active { transform: scale(0.94); }
+.arc-spin-cw  { transform-origin: 50px 50px; animation: arcSpinCW 14s linear infinite; }
+.arc-spin-ccw { transform-origin: 50px 50px; animation: arcSpinCCW 9s linear infinite; }
+.arc-core-glow { transform-origin: 50px 50px; animation: arcCorePulse 1.6s ease-in-out infinite; }
+
+.jarvis-hud-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+.hud-corner {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-color: rgba(147, 197, 253, 0.52);
+  border-style: solid;
+}
+.hud-tl { top: 9px; left: 9px; border-width: 1.8px 0 0 1.8px; border-top-left-radius: 5px; }
+.hud-tr { top: 9px; right: 9px; border-width: 1.8px 1.8px 0 0; border-top-right-radius: 5px; }
+.hud-bl { bottom: 9px; left: 9px; border-width: 0 0 1.8px 1.8px; border-bottom-left-radius: 5px; }
+.hud-br { bottom: 9px; right: 9px; border-width: 0 1.8px 1.8px 0; border-bottom-right-radius: 5px; }
+.jarvis-scan-beam {
+  position: absolute;
+  left: 0; right: 0;
+  height: 44px;
+  background: linear-gradient(180deg, transparent, rgba(125, 211, 252, 0.14), transparent);
+  animation: jarvisScan 4.2s ease-in-out infinite;
+}
+
+/* Gaya 3: Iron Man Entrance Fly-In -> Calm Corner Hover -> Tap Supersonic Boost */
+.ironman-guardian {
+  position: fixed;
+  right: 22px;
+  bottom: 24px;
+  z-index: 44;
+  width: 78px;
+  height: 98px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  will-change: transform, opacity;
+}
+.ironman-guardian img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+  filter: drop-shadow(0 12px 20px rgba(10, 26, 58, 0.34));
+}
+.ironman-guardian.im-hover {
+  animation: imFloatCalm 3.1s ease-in-out infinite;
+}
+.ironman-guardian.im-enter {
+  animation: imFlyIn 1.35s cubic-bezier(0.18, 0.92, 0.24, 1) forwards;
+}
+.ironman-guardian.im-boost {
+  animation: imSupersonicFlyby 1.85s cubic-bezier(0.28, 0.04, 0.22, 1) forwards;
+}
+.ironman-trail {
+  position: fixed;
+  inset: 0;
+  z-index: 43;
+  pointer-events: none;
+}
+
+@keyframes imFloatCalm {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-3deg); }
+  50%      { transform: translate3d(0, -10px, 0) rotate(2deg); }
+}
+@keyframes imFlyIn {
+  0%   { transform: translate3d(-82vw, 24vh, 0) rotate(36deg) scale(0.75); opacity: 0; }
+  20%  { opacity: 1; }
+  75%  { transform: translate3d(6px, -16px, 0) rotate(-8deg) scale(1.04); opacity: 1; }
+  100% { transform: translate3d(0, 0, 0) rotate(-3deg) scale(1); opacity: 1; }
+}
+@keyframes imSupersonicFlyby {
+  0%   { transform: translate3d(0, 0, 0) rotate(-4deg) scale(1); opacity: 1; }
+  14%  { transform: translate3d(10px, 14px, 0) rotate(-14deg) scale(0.92); opacity: 1; }
+  48%  { transform: translate3d(-96vw, -78vh, 0) rotate(-42deg) scale(1.18); opacity: 0.95; }
+  52%  { transform: translate3d(-105vw, -85vh, 0) rotate(-42deg) scale(0.6); opacity: 0; }
+  55%  { transform: translate3d(28vw, 22vh, 0) rotate(-22deg) scale(0.72); opacity: 0; }
+  74%  { opacity: 1; }
+  90%  { transform: translate3d(-4px, -10px, 0) rotate(-6deg) scale(1.03); opacity: 1; }
+  100% { transform: translate3d(0, 0, 0) rotate(-3deg) scale(1); opacity: 1; }
+}
+
+@media (max-width: 820px) {
+  .ironman-guardian {
+    right: 10px;
+    bottom: calc(88px + env(safe-area-inset-bottom));
+    width: 66px;
+    height: 84px;
+  }
+  .arc-reactor-btn {
+    width: 74px;
+    height: 74px;
+  }
+}
+
 .warmup-box {
   padding: 12px 15px;
   border-radius: var(--radius-lg);

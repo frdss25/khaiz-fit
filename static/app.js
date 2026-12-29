@@ -373,6 +373,7 @@ function switchTab(tab) {
     btn.classList.toggle('active', btn.dataset.tab === tab);
   });
   updateHeaderTitle(tab);
+  syncIronManGuardian(false);
   setTimeout(() => { redrawActiveCharts(); }, 40);
 }
 window.switchTab = switchTab;
@@ -492,17 +493,53 @@ function renderOverview() {
   const wCur = kpis.latest_weight ?? 75;
   const wTarget = user.target_weight_kg || 68;
 
-  // 1. Hero Midnight Navy Glass Card with 60fps Minimalist Runner + ECG Pulse + Odometer
+  // 1. Hero Midnight Navy Glass Card: Stark Edition (Arc Reactor + J.A.R.V.I.S. HUD) OR 60fps Runner
   const heroEl = document.getElementById('overview-hero-card');
+  const starkOn = isStarkMode();
   if (heroEl) {
     const recDot = rec.status === 'high' ? 'dot-coral' : (rec.status === 'moderate' ? 'dot-amber' : 'dot-mint');
+    const jarvisHud = starkOn ? `
+      <div class="jarvis-hud-overlay" aria-hidden="true">
+        <span class="hud-corner hud-tl"></span>
+        <span class="hud-corner hud-tr"></span>
+        <span class="hud-corner hud-bl"></span>
+        <span class="hud-corner hud-br"></span>
+        <div class="jarvis-scan-beam"></div>
+      </div>` : '';
+
+    const rightVisual = (hrPulseSec) => starkOn ? `
+      <button type="button" class="arc-reactor-btn" onclick="triggerIronManBoost(event)" title="Tap Arc Reactor untuk Iron Man Boost!" aria-label="Arc Reactor Core">
+        <svg viewBox="0 0 100 100" style="width:100%;height:100%;display:block;">
+          <defs>
+            <radialGradient id="kfArcCore" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#FFFFFF"/>
+              <stop offset="45%" stop-color="#7DD3FC"/>
+              <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <circle cx="50" cy="50" r="44" fill="none" stroke="rgba(186,230,253,0.24)" stroke-width="1.5"/>
+          <g class="arc-spin-cw">
+            <circle cx="50" cy="50" r="40" fill="none" stroke="#7DD3FC" stroke-width="3" stroke-dasharray="14 7 4 7" stroke-linecap="round"/>
+            <circle cx="50" cy="50" r="33" fill="none" stroke="rgba(224,242,254,0.45)" stroke-width="1.5" stroke-dasharray="5 9"/>
+          </g>
+          <g class="arc-spin-ccw">
+            <circle cx="50" cy="50" r="26" fill="none" stroke="#BAE6FD" stroke-width="2.4" stroke-dasharray="10 6" stroke-linecap="round"/>
+            <polygon points="50,31 66,59 34,59" fill="none" stroke="#E0F2FE" stroke-width="1.8" opacity="0.88"/>
+          </g>
+          <circle class="arc-core-glow" style="animation-duration:${hrPulseSec}s;" cx="50" cy="50" r="21" fill="url(#kfArcCore)"/>
+          <circle cx="50" cy="50" r="8" fill="#FFFFFF"/>
+        </svg>
+      </button>` : `<canvas id="hero-runner-canvas" class="hero-runner-canvas" width="96" height="96" aria-hidden="true"></canvas>`;
+
     if (featured_run) {
       const hrDur = featured_run.avg_hr ? Math.max(1.6, Math.min(3.2, 400 / featured_run.avg_hr)).toFixed(2) : '2.6';
+      const corePulseDur = featured_run.avg_hr ? Math.max(0.95, Math.min(1.9, 220 / featured_run.avg_hr)).toFixed(2) : '1.5';
       heroEl.innerHTML = `
+        ${jarvisHud}
         <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
           <div style="min-width:0;flex:1;">
             <div class="hero-kicker">
-              <span class="hero-rec-pill"><span class="dot ${recDot}"></span>${rec.label}</span>
+              <span class="hero-rec-pill"><span class="dot ${recDot}"></span>${starkOn ? `MARK 85 · ${rec.label}` : rec.label}</span>
               <span>${featured_run.run_date}</span>
             </div>
             <div class="hero-big mono"><span id="hero-dist-odo">${featured_run.distance_km.toFixed(2)}</span> <span>km &middot; ${fmtPace(featured_run.avg_pace_s)}</span></div>
@@ -512,7 +549,7 @@ function renderOverview() {
               <span>Total ${kpis.total_km.toFixed(1)} km (${kpis.total_runs} sesi)</span>
             </div>
           </div>
-          <canvas id="hero-runner-canvas" class="hero-runner-canvas" width="96" height="96" aria-hidden="true"></canvas>
+          ${rightVisual(corePulseDur)}
         </div>
         <div class="hero-ecg-row">
           <svg viewBox="0 0 220 24" style="width:168px;height:22px;overflow:visible;" aria-hidden="true">
@@ -529,22 +566,25 @@ function renderOverview() {
           </span>
         </div>
       `;
-      startHeroRunner(featured_run.run_cadence || featured_run.avg_cadence || 156);
+      if (!starkOn) startHeroRunner(featured_run.run_cadence || featured_run.avg_cadence || 156);
       animateOdometer('hero-dist-odo', featured_run.distance_km, 2);
     } else {
       heroEl.innerHTML = `
+        ${jarvisHud}
         <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;">
           <div>
             <div class="hero-kicker"><span class="hero-rec-pill"><span class="dot ${recDot}"></span>${rec.label}</span></div>
             <div class="hero-big">Siap Mulai Lari</div>
             <div class="hero-sub">Upload file GPX dari Aolon Navi R5 untuk mulai analitik lengkap.</div>
           </div>
-          <canvas id="hero-runner-canvas" class="hero-runner-canvas" width="96" height="96" aria-hidden="true"></canvas>
+          ${rightVisual('1.5')}
         </div>
       `;
-      startHeroRunner(155);
+      if (!starkOn) startHeroRunner(155);
     }
   }
+  syncIronManGuardian(!window._ironManEnteredOnce);
+  window._ironManEnteredOnce = true;
 
   // 2. Ringkasan Hari Ini — 3 Unified Monochrome Frosted Tiles (Phosphor Duotone Icons)
   const vBadge = document.getElementById('ov-verdict-badge');
@@ -2040,6 +2080,8 @@ function openSettings(focusStrava = false) {
   document.getElementById('set-maxhr').value = u.max_hr;
   document.getElementById('set-quota').value = u.smoke_quota;
   document.getElementById('set-newpw').value = '';
+  const stChk = document.getElementById('set-stark-mode');
+  if (stChk) stChk.checked = isStarkMode();
 
   // Populate Strava section
   const domEl = document.getElementById('strava-domain-hint');
@@ -2567,6 +2609,110 @@ function launchCelebrationSparkle() {
   }
   requestAnimationFrame(tick);
 }
+
+// ==================== STARK EDITION: IRON MAN GAYA 3 CONTROLLER ====================
+function isStarkMode() {
+  return localStorage.getItem('khaizfit_stark_mode') !== 'off';
+}
+
+document.getElementById('set-stark-mode')?.addEventListener('change', (e) => {
+  localStorage.setItem('khaizfit_stark_mode', e.target.checked ? 'on' : 'off');
+  if (APP.dashboard) renderOverview();
+  toast(e.target.checked ? 'Stark Edition aktif — J.A.R.V.I.S. online.' : 'Stark Edition dimatikan (mode pelari minimalis).');
+});
+
+function playRepulsorSound() {
+  try {
+    const ac = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ac.createOscillator();
+    const g = ac.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(280, ac.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(1180, ac.currentTime + 0.24);
+    osc.frequency.exponentialRampToValueAtTime(420, ac.currentTime + 0.48);
+    g.gain.setValueAtTime(0.001, ac.currentTime);
+    g.gain.linearRampToValueAtTime(0.06, ac.currentTime + 0.08);
+    g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.5);
+    osc.connect(g); g.connect(ac.destination);
+    osc.start(); osc.stop(ac.currentTime + 0.52);
+  } catch (_) {}
+}
+
+function drawSonicTrail(fromRightBottom = true) {
+  const cv = document.getElementById('ironman-trail');
+  if (!cv) return;
+  cv.classList.remove('hidden');
+  cv.width = window.innerWidth;
+  cv.height = window.innerHeight;
+  const ctx = cv.getContext('2d');
+  const t0 = performance.now();
+  const dur = 980;
+  function step(now) {
+    const p = Math.min(1, (now - t0) / dur);
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    const alpha = Math.sin(p * Math.PI) * 0.72;
+    const x1 = fromRightBottom ? cv.width - 52 : 20;
+    const y1 = fromRightBottom ? cv.height - 86 : cv.height - 40;
+    const x2 = fromRightBottom ? cv.width * (1 - p * 1.15) : cv.width - 52;
+    const y2 = fromRightBottom ? cv.height * (0.88 - p * 0.85) : cv.height - 86;
+
+    const grad = ctx.createLinearGradient(x1, y1, x2, y2);
+    grad.addColorStop(0, 'rgba(56, 189, 248, 0)');
+    grad.addColorStop(0.65, `rgba(125, 211, 252, ${alpha * 0.6})`);
+    grad.addColorStop(1, `rgba(255, 255, 255, ${alpha})`);
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    if (p < 1) requestAnimationFrame(step);
+    else cv.classList.add('hidden');
+  }
+  requestAnimationFrame(step);
+}
+
+let _imResetTimer = null;
+function syncIronManGuardian(playEntrance = false) {
+  const el = document.getElementById('ironman-guardian');
+  if (!el) return;
+  const show = !!(APP.user && isStarkMode() && APP.activeTab === 'overview');
+  el.classList.toggle('hidden', !show);
+  if (!show) return;
+
+  if (playEntrance) {
+    clearTimeout(_imResetTimer);
+    el.classList.remove('im-hover', 'im-boost', 'im-enter');
+    void el.offsetWidth;
+    el.classList.add('im-enter');
+    drawSonicTrail(false);
+    _imResetTimer = setTimeout(() => {
+      el.classList.remove('im-enter');
+      el.classList.add('im-hover');
+    }, 1380);
+  } else if (!el.classList.contains('im-boost') && !el.classList.contains('im-enter')) {
+    el.classList.add('im-hover');
+  }
+}
+
+function triggerIronManBoost(ev) {
+  if (ev) ev.stopPropagation();
+  const el = document.getElementById('ironman-guardian');
+  if (!el || !isStarkMode()) return;
+  el.classList.remove('hidden', 'im-hover', 'im-enter', 'im-boost');
+  void el.offsetWidth;
+  el.classList.add('im-boost');
+  playRepulsorSound();
+  drawSonicTrail(true);
+  clearTimeout(_imResetTimer);
+  _imResetTimer = setTimeout(() => {
+    el.classList.remove('im-boost');
+    el.classList.add('im-hover');
+  }, 1900);
+}
+window.triggerIronManBoost = triggerIronManBoost;
 
 function drawLineChart(canvasId, series, opts = {}) {
   const s = setupCanvas(canvasId);

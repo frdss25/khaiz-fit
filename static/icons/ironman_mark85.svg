@@ -1,0 +1,236 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 330" width="260" height="330">
+  <style>
+    @keyframes jetFlicker {
+      0%, 100% { transform: scaleY(0.92); opacity: 0.86; }
+      50%      { transform: scaleY(1.12); opacity: 1; }
+    }
+    #boot-jets {
+      transform-origin: 130px 245px;
+      animation: jetFlicker 0.22s ease-in-out infinite;
+    }
+  </style>
+  <defs>
+    <!-- Glossy Hot-Rod Metallic Crimson -->
+    <linearGradient id="redMain" x1="15%" y1="0%" x2="88%" y2="100%">
+      <stop offset="0%" stop-color="#FF5A5F"/>
+      <stop offset="22%" stop-color="#DC2626"/>
+      <stop offset="56%" stop-color="#991B1B"/>
+      <stop offset="85%" stop-color="#6E0E18"/>
+      <stop offset="100%" stop-color="#3E060C"/>
+    </linearGradient>
+    <linearGradient id="redLit" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF7875"/>
+      <stop offset="30%" stop-color="#E11D2E"/>
+      <stop offset="75%" stop-color="#8C121E"/>
+      <stop offset="100%" stop-color="#4A070F"/>
+    </linearGradient>
+    <linearGradient id="redDark" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#9E1922"/>
+      <stop offset="55%" stop-color="#5C0C14"/>
+      <stop offset="100%" stop-color="#2D0409"/>
+    </linearGradient>
+
+    <!-- Brushed Stark Titanium-Gold -->
+    <linearGradient id="goldMain" x1="10%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" stop-color="#FFF3B0"/>
+      <stop offset="26%" stop-color="#F6C453"/>
+      <stop offset="58%" stop-color="#C88A1E"/>
+      <stop offset="86%" stop-color="#8C580B"/>
+      <stop offset="100%" stop-color="#5C3606"/>
+    </linearGradient>
+    <linearGradient id="goldDark" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#DFA53A"/>
+      <stop offset="55%" stop-color="#945F10"/>
+      <stop offset="100%" stop-color="#4E2F05"/>
+    </linearGradient>
+
+    <!-- Dark Mechanical Titanium Undersuit -->
+    <linearGradient id="gunmetal" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#64748B"/>
+      <stop offset="45%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+
+    <!-- Arc Reactor & Repulsor Plasma Glows -->
+    <radialGradient id="arcBloom" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="1"/>
+      <stop offset="30%" stop-color="#BAE6FD" stop-opacity="0.95"/>
+      <stop offset="62%" stop-color="#38BDF8" stop-opacity="0.48"/>
+      <stop offset="100%" stop-color="#0284C7" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="jetFlame" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.98"/>
+      <stop offset="24%" stop-color="#BAE6FD" stop-opacity="0.88"/>
+      <stop offset="62%" stop-color="#38BDF8" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#0284C7" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="jetCore" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="1"/>
+      <stop offset="55%" stop-color="#E0F2FE" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#7DD3FC" stop-opacity="0"/>
+    </linearGradient>
+
+    <filter id="cyanGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="3.2" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="armorShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="8" stdDeviation="6" flood-color="#071329" flood-opacity="0.38"/>
+    </filter>
+  </defs>
+
+  <!-- ==================== THRUSTER PLASMA CONES ==================== -->
+  <g id="boot-jets" filter="url(#cyanGlow)">
+    <!-- Left boot flame (back-left extended leg) -->
+    <polygon points="88,256 105,256 92,324" fill="url(#jetFlame)"/>
+    <polygon points="92,256 101,256 95,302" fill="url(#jetCore)"/>
+    <!-- Right boot flame (front bent leg) -->
+    <polygon points="148,246 167,246 162,318" fill="url(#jetFlame)"/>
+    <polygon points="153,246 163,246 160,295" fill="url(#jetCore)"/>
+    <!-- Left palm thruster -->
+    <polygon points="41,168 53,172 28,218" fill="url(#jetFlame)" opacity="0.85"/>
+    <!-- Right palm thruster -->
+    <polygon points="205,166 218,162 234,210" fill="url(#jetFlame)" opacity="0.85"/>
+  </g>
+
+  <!-- ==================== SCULPTED MARK 85 ARMOR BODY ==================== -->
+  <g filter="url(#armorShadow)">
+    <!-- LEFT LEG (straight downward flight stance) -->
+    <g id="left-leg">
+      <!-- Mechanical hip socket -->
+      <path d="M104,162 L123,166 L118,184 L100,178 Z" fill="url(#gunmetal)"/>
+      <!-- Sculpted thigh (Gold upper plate + Crimson wrap) -->
+      <path d="M98,168 L122,172 L117,214 L95,212 Z" fill="url(#redMain)" stroke="#450A0A" stroke-width="0.9"/>
+      <path d="M103,172 L118,175 L114,207 L101,206 Z" fill="url(#goldMain)"/>
+      <path d="M104,174 L110,175 L107,204 L103,204 Z" fill="#FFFBEB" opacity="0.32"/>
+      <!-- Knee guard -->
+      <path d="M95,209 L117,210 L115,224 L94,222 Z" fill="url(#redLit)" stroke="#450A0A" stroke-width="0.8"/>
+      <path d="M99,213 L113,214 L111,221 L98,220 Z" fill="url(#goldDark)"/>
+      <!-- Shin greave -->
+      <path d="M94,221 L115,222 L108,255 L89,254 Z" fill="url(#redMain)" stroke="#450A0A" stroke-width="0.9"/>
+      <path d="M98,224 L104,224 L100,251 L95,251 Z" fill="#FCA5A5" opacity="0.30"/>
+      <!-- Boot -->
+      <path d="M87,251 L109,252 L110,261 L84,260 Z" fill="url(#redDark)"/>
+      <ellipse cx="97" cy="259" rx="10" ry="3.5" fill="#E0F2FE" filter="url(#cyanGlow)"/>
+    </g>
+
+    <!-- RIGHT LEG (classic slightly bent hovering knee) -->
+    <g id="right-leg">
+      <path d="M135,166 L156,162 L162,180 L141,184 Z" fill="url(#gunmetal)"/>
+      <!-- Thigh angled forward-right -->
+      <path d="M137,168 L161,166 L172,202 L147,206 Z" fill="url(#redMain)" stroke="#450A0A" stroke-width="0.9"/>
+      <path d="M144,171 L159,170 L167,198 L153,200 Z" fill="url(#goldMain)"/>
+      <path d="M147,173 L153,172 L160,196 L155,197 Z" fill="#FFFBEB" opacity="0.36"/>
+      <!-- Sculpted Knee Plate -->
+      <path d="M147,202 L173,198 L174,214 L149,216 Z" fill="url(#redLit)" stroke="#450A0A" stroke-width="0.8"/>
+      <path d="M154,204 L169,202 L169,211 L155,212 Z" fill="url(#goldMain)"/>
+      <!-- Tapered Shin Greave -->
+      <path d="M149,214 L173,212 L169,246 L147,246 Z" fill="url(#redMain)" stroke="#450A0A" stroke-width="0.9"/>
+      <path d="M159,216 L165,215 L162,243 L157,243 Z" fill="#FCA5A5" opacity="0.32"/>
+      <!-- Flight Boot -->
+      <path d="M145,243 L171,243 L172,252 L144,251 Z" fill="url(#redDark)"/>
+      <ellipse cx="158" cy="250" rx="11" ry="3.8" fill="#E0F2FE" filter="url(#cyanGlow)"/>
+    </g>
+
+    <!-- LEFT ARM (stabilizing swept back-left, palm repulsor glowing) -->
+    <g id="left-arm">
+      <!-- Shoulder pauldron -->
+      <path d="M77,94 Q92,82 104,96 L97,118 L75,112 Z" fill="url(#redLit)" stroke="#450A0A" stroke-width="0.9"/>
+      <path d="M81,96 Q90,90 98,98 L94,107 L80,104 Z" fill="url(#goldMain)"/>
+      <!-- Gold bicep -->
+      <path d="M75,111 L95,117 L83,142 L64,134 Z" fill="url(#goldMain)" stroke="#5C3606" stroke-width="0.8"/>
+      <path d="M68,128 L85,135 L80,145 L62,138 Z" fill="url(#gunmetal)"/>
+      <!-- Crimson Forearm Gauntlet -->
+      <path d="M62,136 L81,143 L62,172 L45,164 Z" fill="url(#redMain)" stroke="#450A0A" stroke-width="0.9"/>
+      <path d="M65,140 L71,143 L56,166 L51,163 Z" fill="#FCA5A5" opacity="0.30"/>
+      <!-- Armored Glove + Repulsor Palm -->
+      <path d="M44,162 L61,169 L53,180 L38,172 Z" fill="url(#redLit)"/>
+      <circle cx="48" cy="171" r="11" fill="url(#arcBloom)"/>
+      <circle cx="48" cy="171" r="4.2" fill="#FFFFFF"/>
+    </g>
+
+    <!-- RIGHT ARM (stabilizing swept right, palm repulsor glowing) -->
+    <g id="right-arm">
+      <!-- Shoulder pauldron -->
+      <path d="M156,96 Q168,82 183,94 L185,112 L163,118 Z" fill="url(#redLit)" stroke="#450A0A" stroke-width="0.9"/>
+      <path d="M162,98 Q170,90 179,96 L180,104 L166,107 Z" fill="url(#goldMain)"/>
+      <!-- Gold bicep -->
+      <path d="M165,117 L185,111 L196,134 L177,142 Z" fill="url(#goldMain)" stroke="#5C3606" stroke-width="0.8"/>
+      <path d="M175,135 L192,128 L198,138 L180,145 Z" fill="url(#gunmetal)"/>
+      <!-- Crimson Forearm Gauntlet -->
+      <path d="M179,143 L198,136 L215,164 L198,172 Z" fill="url(#redMain)" stroke="#450A0A" stroke-width="0.9"/>
+      <path d="M189,143 L195,140 L209,163 L204,166 Z" fill="#FCA5A5" opacity="0.30"/>
+      <!-- Armored Glove + Repulsor Palm -->
+      <path d="M199,169 L216,162 L222,172 L207,180 Z" fill="url(#redLit)"/>
+      <circle cx="212" cy="170" r="11" fill="url(#arcBloom)"/>
+      <circle cx="212" cy="170" r="4.2" fill="#FFFFFF"/>
+    </g>
+
+    <!-- TORSO, ABS & PELVIS (Heroic V-Taper Mark 85) -->
+    <g id="torso">
+      <!-- Dark titanium collar / neck -->
+      <path d="M112,76 L148,76 L154,94 L106,94 Z" fill="url(#gunmetal)"/>
+      <!-- Lower waist / pelvis armor -->
+      <path d="M104,149 L156,149 L151,173 L130,180 L109,173 Z" fill="url(#redDark)" stroke="#3E060C" stroke-width="0.9"/>
+      <path d="M118,153 L142,153 L138,172 L130,176 L122,172 Z" fill="url(#redLit)"/>
+      <!-- Segmented Sculpted Ab Armor (Dark Crimson + Gold Flanks) -->
+      <path d="M101,126 L159,126 L154,154 L106,154 Z" fill="url(#gunmetal)"/>
+      <path d="M102,127 L116,130 L114,150 L106,149 Z" fill="url(#goldDark)"/>
+      <path d="M158,127 L144,130 L146,150 L154,149 Z" fill="url(#goldDark)"/>
+      <!-- Center ab chevrons -->
+      <path d="M115,128 L145,128 L142,136 L118,136 Z" fill="url(#redMain)" stroke="#450A0A" stroke-width="0.7"/>
+      <path d="M117,138 L143,138 L140,145 L120,145 Z" fill="url(#redMain)" stroke="#450A0A" stroke-width="0.7"/>
+      <path d="M119,147 L141,147 L139,153 L121,153 Z" fill="url(#redDark)"/>
+
+      <!-- Broad Sculpted Chestplate (Mark 85) -->
+      <path d="M93,93 L114,86 L130,92 L146,86 L167,93 L161,130 L130,136 L99,130 Z" fill="url(#redMain)" stroke="#450A0A" stroke-width="1"/>
+      <!-- Gold Collarbone / Trap Accents -->
+      <path d="M103,89 L117,85 L124,94 L107,96 Z" fill="url(#goldMain)"/>
+      <path d="M157,89 L143,85 L136,94 L153,96 Z" fill="url(#goldMain)"/>
+      <!-- Sculpted Pectoral Armor Highlight Bevels -->
+      <path d="M98,98 L124,102 L122,122 L103,120 Z" fill="url(#redLit)" opacity="0.88"/>
+      <path d="M162,98 L136,102 L138,122 L157,120 Z" fill="url(#redLit)" opacity="0.88"/>
+      <path d="M100,99 L121,103 L120,107 L101,104 Z" fill="#FFFFFF" opacity="0.26"/>
+      <path d="M160,99 L139,103 L140,107 L159,104 Z" fill="#FFFFFF" opacity="0.20"/>
+
+      <!-- ICONIC MARK 85 PENTAGONAL ARC REACTOR -->
+      <circle cx="130" cy="112" r="20" fill="url(#arcBloom)"/>
+      <polygon points="130,101 141,107 137,120 123,120 119,107" fill="#0F172A" stroke="#94A3B8" stroke-width="1.3"/>
+      <polygon points="130,103.5 138.5,108 135.2,118 124.8,118 121.5,108" fill="#7DD3FC" filter="url(#cyanGlow)"/>
+      <polygon points="130,106 135.5,109 133.4,115.5 126.6,115.5 124.5,109" fill="#FFFFFF"/>
+    </g>
+
+    <!-- ICONIC MARK 85 HELMET (Sculpted Red Dome + Angular Gold Faceplate + Glowing Eyes) -->
+    <g id="helmet">
+      <!-- Red outer cranium dome -->
+      <path d="M111,48 Q111,26 130,25 Q149,26 149,48 L146,72 Q138,83 130,84 Q122,83 114,72 Z" fill="url(#redMain)" stroke="#450A0A" stroke-width="1"/>
+      <!-- Glossy forehead crown reflection -->
+      <path d="M118,32 Q130,27 142,32 Q130,35 118,32 Z" fill="#FFFFFF" opacity="0.34"/>
+      <!-- Ear mechanical pods -->
+      <rect x="108" y="49" width="4.5" height="14" rx="2" fill="url(#goldDark)"/>
+      <rect x="147.5" y="49" width="4.5" height="14" rx="2" fill="url(#goldDark)"/>
+
+      <!-- Iconic Gold Faceplate Mask (exact M-brow + angular cheeks + strong chin) -->
+      <path d="M116,42 L123,36 L126,42 L134,42 L137,36 L144,42 L145,56 L141,69 L137,78 L123,78 L119,69 L115,56 Z" fill="url(#goldMain)" stroke="#78350F" stroke-width="0.9"/>
+      <!-- Faceplate nose bridge & forehead specular shine -->
+      <path d="M126,42 L134,42 L132,63 L128,63 Z" fill="#FFFBEB" opacity="0.34"/>
+      <!-- Sculpted cheekbone contour shadows -->
+      <path d="M115,56 L123,60 L121,70 L118,67 Z" fill="#92400E" opacity="0.38"/>
+      <path d="M145,56 L137,60 L139,70 L142,67 Z" fill="#92400E" opacity="0.38"/>
+      <!-- Iconic Chin & Jawline Crimson Seam -->
+      <path d="M122,68 L138,68 L136,72 L124,72 Z" fill="#7F1D1D"/>
+      <path d="M124,71 L136,71" stroke="#3E060C" stroke-width="1.2"/>
+
+      <!-- Fierce Slanted Glowing Cyan-White LED Eyes -->
+      <g filter="url(#cyanGlow)">
+        <polygon points="118,52 127,54 126,56.8 119,55.2" fill="#E0F2FE"/>
+        <polygon points="142,52 133,54 134,56.8 141,55.2" fill="#E0F2FE"/>
+      </g>
+      <polygon points="119,52.7 126.2,54.4 125.6,56.1 119.6,54.8" fill="#FFFFFF"/>
+      <polygon points="141,52.7 133.8,54.4 134.4,56.1 140.4,54.8" fill="#FFFFFF"/>
+    </g>
+  </g>
+</svg>
