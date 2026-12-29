@@ -386,9 +386,8 @@ function goQuickMeal() {
 window.goQuickMeal = goQuickMeal;
 
 function openStretchTab() {
-  APP.equipMode = 'stretching';
   switchTab('workouts');
-  renderWorkoutUI();
+  startStretchingPlayer();
 }
 window.openStretchTab = openStretchTab;
 
@@ -629,7 +628,7 @@ function renderOverview() {
   if (ag.action === 'runs') {
     btnHtml = `<button class="btn btn-primary btn-sm" style="margin-top:10px;" onclick="switchTab('runs')">Upload GPX Habis Lari</button>`;
   } else if (ag.action) {
-    btnHtml = `<button class="btn btn-primary btn-sm" style="margin-top:10px;" onclick="APP.equipMode='bodyweight';APP.activeSession='${ag.action}';switchTab('workouts');loadWorkoutSession('${ag.action}')">Buka Sesi Latihan</button>`;
+    btnHtml = `<button class="btn btn-primary btn-sm" style="margin-top:10px;" onclick="switchTab('workouts');startGuidedSession('${ag.action}')">Buka Sesi Latihan</button>`;
   }
   document.getElementById('today-plan').innerHTML = `
     <div style="font-size:15px;font-weight:700;letter-spacing:-0.015em;color:var(--text-strong);">${ag.type}</div>
@@ -926,10 +925,24 @@ async function pushRunToStrava(runId, btnEl) {
 }
 window.pushRunToStrava = pushRunToStrava;
 
-// ==================== TAB 3: HOME WORKOUTS (GUIDED & AUTO-SAVE) ====================
-document.querySelectorAll('.session-tab-btn').forEach((btn) => {
-  btn.addEventListener('click', () => loadWorkoutSession(btn.dataset.session));
-});
+// ==================== TAB 3: GUIDED WORKOUT HUB & 1-MOVEMENT-PER-SCREEN PLAYER ====================
+const PLAYER = {
+  view: 'hub',        // 'hub' | 'strength' | 'stretching'
+  stepIdx: 0,         // -1 = quick warm-up, 0..N-1 = exercise, N = done celebration
+  resting: false,
+  restLeft: 60,
+  restHandle: null,
+  restNextLabel: '',
+  pendingNextStep: null,
+  holdRunning: false,
+  holdLeft: 40,
+  holdHandle: null,
+};
+
+if (APP.equipMode !== 'bodyweight' && APP.equipMode !== 'dumbbell') {
+  APP.equipMode = 'bodyweight';
+}
+
 document.querySelectorAll('.equip-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     APP.equipMode = btn.dataset.equip;
@@ -937,6 +950,13 @@ document.querySelectorAll('.equip-btn').forEach((btn) => {
     renderWorkoutUI();
   });
 });
+
+function clearPlayerTimers() {
+  if (PLAYER.restHandle) { clearInterval(PLAYER.restHandle); PLAYER.restHandle = null; }
+  if (PLAYER.holdHandle) { clearInterval(PLAYER.holdHandle); PLAYER.holdHandle = null; }
+  PLAYER.resting = false;
+  PLAYER.holdRunning = false;
+}
 
 function loadWorkoutSession(sessionKey) {
   APP.activeSession = sessionKey;
@@ -954,115 +974,469 @@ function loadWorkoutSession(sessionKey) {
 }
 window.loadWorkoutSession = loadWorkoutSession;
 
+function startGuidedSession(sessionKey) {
+  clearPlayerTimers();
+  stopStretchTimer();
+  APP.activeSession = sessionKey;
+  const today = APP.dashboard?.today;
+  const allW = APP.dashboard?.workouts || [];
+  const todayW = allW.find((w) => w.log_date === today && w.session_key === sessionKey);
+  const lastW = allW.find((w) => w.session_key === sessionKey);
+
+  APP.workoutState = {
+    completed_sets: todayW ? JSON.parse(JSON.stringify(todayW.completed_sets || {})) : {},
+    weights: todayW ? { ...(todayW.weights || {}) } : (lastW ? { ...(lastW.weights || {}) } : {}),
+    warmups: [],
+  };
+
+  // Smart resume: if any set already done today, jump directly to first incomplete exercise; otherwise start at quick warm-up (-1)
+  const plan = WORKOUT_PLANS[sessionKey];
+  const anyDone = Object.values(APP.workoutState.completed_sets).some((a) => a && a.length > 0);
+  if (anyDone) {
+    const firstUnfinished = plan.exercises.findIndex((ex) => (APP.workoutState.completed_sets[ex.id] || []).length < ex.sets);
+    PLAYER.stepIdx = firstUnfinished >= 0 ? firstUnfinished : plan.exercises.length;
+  } else {
+    PLAYER.stepIdx = -1;
+  }
+  PLAYER.view = 'strength';
+  renderWorkoutUI();
+}
+window.startGuidedSession = startGuidedSession;
+
+function startStretchingPlayer() {
+  clearPlayerTimers();
+  PLAYER.view = 'stretching';
+  renderWorkoutUI();
+}
+window.startStretchingPlayer = startStretchingPlayer;
+
+function exitWorkoutPlayer() {
+  clearPlayerTimers();
+  stopStretchTimer();
+  PLAYER.view = 'hub';
+  renderWorkoutUI();
+}
+window.exitWorkoutPlayer = exitWorkoutPlayer;
+
+function getSessionProgressInfo(sessionKey) {
+  const plan = WORKOUT_PLANS[sessionKey];
+  const today = APP.dashboard?.today;
+  const todayW = (APP.dashboard?.workouts || []).find((w) => w.log_date === today && w.session_key === sessionKey);
+  const map = (PLAYER.view === 'strength' && APP.activeSession === sessionKey)
+    ? APP.workoutState.completed_sets
+    : (todayW?.completed_sets || {});
+  const total = plan.exercises.reduce((s, ex) => s + ex.sets, 0);
+  const done = plan.exercises.reduce((s, ex) => s + ((map[ex.id] || []).length), 0);
+  return { total, done, pct: total ? Math.round((done / total) * 100) : 0 };
+}
+
 function updateWorkoutProgress() {
   const plan = WORKOUT_PLANS[APP.activeSession];
+  if (!plan) return;
   const totalSets = plan.exercises.reduce((sum, ex) => sum + ex.sets, 0);
   const doneSets = plan.exercises.reduce((sum, ex) => sum + ((APP.workoutState.completed_sets[ex.id] || []).length), 0);
   const pct = totalSets > 0 ? Math.round((doneSets / totalSets) * 100) : 0;
-  document.getElementById('workout-progress-text').textContent = `${doneSets} / ${totalSets} set selesai (${pct}%)`;
-  document.getElementById('workout-progress-fill').style.width = `${pct}%`;
+  const fill = document.getElementById('workout-progress-fill');
+  if (fill) fill.style.width = `${pct}%`;
 
   const badge = document.getElementById('workout-autosave-badge');
-  if (doneSets === totalSets && totalSets > 0) {
-    badge.className = 'tag tag-mint';
-    badge.textContent = 'Sesi selesai 100%';
-  } else if (doneSets > 0) {
-    badge.className = 'tag tag-azure';
-    badge.textContent = 'Tersimpan otomatis';
-  } else {
-    badge.className = 'tag';
-    badge.textContent = 'Siap mulai';
+  if (badge) {
+    if (doneSets === totalSets && totalSets > 0) {
+      badge.className = 'tag tag-mint';
+      badge.textContent = 'Selesai 100%';
+    } else if (doneSets > 0) {
+      badge.className = 'tag tag-azure';
+      badge.textContent = `${doneSets}/${totalSets} set`;
+    } else {
+      badge.className = 'tag';
+      badge.textContent = 'Siap mulai';
+    }
   }
 }
 
-function renderWorkoutUI() {
-  const plan = WORKOUT_PLANS[APP.activeSession];
-  const isStretch = APP.equipMode === 'stretching';
-  const isDB = APP.equipMode === 'dumbbell';
+function renderWorkoutHub() {
+  const rec = APP.dashboard?.recovery || { status: 'fresh' };
+  const dow = new Date().getDay();
+  const ag = WEEKLY_AGENDA[dow];
+  const heroEl = document.getElementById('workout-hero-rec');
+  if (heroEl) {
+    let recTitle, recSub, recAction, recTag;
+    if (rec.status === 'high') {
+      recTag = 'Rekomendasi Hari Ini · Recovery';
+      recTitle = 'Stretching 5 Menit';
+      recSub = 'Kaki kerja berat beberapa hari ini — lemesin betis, paha & pinggul dulu.';
+      recAction = 'startStretchingPlayer()';
+    } else if (ag.action && WORKOUT_PLANS[ag.action]) {
+      recTag = `Rekomendasi ${ag.day}`;
+      recTitle = WORKOUT_PLANS[ag.action].title.replace(/^[^·]+·\s*/, '');
+      recSub = `${WORKOUT_PLANS[ag.action].exercises.length} gerakan terpandu 1-per-1 · ~25 menit.`;
+      recAction = `startGuidedSession('${ag.action}')`;
+    } else {
+      recTag = 'Rekomendasi Ringan';
+      recTitle = 'Upper Body · 25 Menit';
+      recSub = 'Latihan dada, punggung & lengan biar kaki tetap fresh buat lari berikutnya.';
+      recAction = `startGuidedSession('strength_a')`;
+    }
+    heroEl.setAttribute('onclick', recAction);
+    heroEl.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;">
+        <div>
+          <div class="hero-kicker"><span class="hero-rec-pill">${recTag}</span></div>
+          <div class="hero-big" style="font-size:23px;">${recTitle}</div>
+          <div class="hero-sub">${recSub}</div>
+        </div>
+        <div class="hero-arrow" aria-hidden="true">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+        </div>
+      </div>
+    `;
+  }
 
-  document.querySelectorAll('.session-tab-btn').forEach((b) => {
-    b.classList.toggle('active', b.dataset.session === APP.activeSession);
-  });
+  const progGrid = document.getElementById('workout-program-grid');
+  if (progGrid) {
+    const progDefs = [
+      {
+        key: 'strength_a',
+        title: 'Upper Body',
+        desc: 'Dada, punggung, bahu & lengan',
+        meta: '6 gerakan · ~25 mnt',
+        ico: '<svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M248,120h-8V88a16,16,0,0,0-16-16H208V64a16,16,0,0,0-16-16H168a16,16,0,0,0-16,16v56H104V64a16,16,0,0,0-16-16H64A16,16,0,0,0,48,64v8H32A16,16,0,0,0,16,88v32H8a8,8,0,0,0,0,16h8v32a16,16,0,0,0,16,16H48v8a16,16,0,0,0,16,16H88a16,16,0,0,0,16-16V136h48v56a16,16,0,0,0,16,16h24a16,16,0,0,0,16-16v-8h16a16,16,0,0,0,16-16V136h8a8,8,0,0,0,0-16Z"/></svg>',
+        click: `startGuidedSession('strength_a')`,
+      },
+      {
+        key: 'strength_b',
+        title: 'Lower + Core',
+        desc: 'Kaki pelari, lutut & perut kencang',
+        meta: '6 gerakan · ~25 mnt',
+        ico: '<svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path opacity="0.2" d="M208,144a80,80,0,0,1-160,0c0-30.57,14.42-58.26,31-80a8,8,0,0,1,12.6,0L112,92,140.4,34.4a8,8,0,0,1,13.68-.69C182.16,64.86,208,101.47,208,144Z"/><path d="M173.79,51.48a221.25,221.25,0,0,0-41.67-34.34,8,8,0,0,0-8.24,0A221.25,221.25,0,0,0,82.21,51.48C54.59,80.48,40,112.47,40,144a88,88,0,0,0,176,0C216,112.47,201.41,80.48,173.79,51.48ZM128,216a72.08,72.08,0,0,1-72-72c0-57.23,55.47-105,72-118,16.53,13,72,60.75,72,118A72.08,72.08,0,0,1,128,216Z"/></svg>',
+        click: `startGuidedSession('strength_b')`,
+      },
+      {
+        key: 'strength_c',
+        title: 'Full Body',
+        desc: 'Kombinasi seluruh tubuh & bakar lemak',
+        meta: '6 gerakan · ~30 mnt',
+        ico: '<svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><circle cx="128" cy="128" r="88" opacity="0.2"/><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm0-144a56,56,0,1,0,56,56A56.06,56.06,0,0,0,128,72Zm0,96a40,40,0,1,1,40-40A40,40,0,0,1,128,168Zm0-56a16,16,0,1,0,16,16A16,16,0,0,0,128,112Z"/></svg>',
+        click: `startGuidedSession('strength_c')`,
+      },
+      {
+        key: 'stretching',
+        title: 'Stretching 5 Menit',
+        desc: 'Betis, paha & pinggul habis lari/futsal',
+        meta: '5 pose · Timer 30 dtk',
+        ico: '<svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><circle cx="128" cy="136" r="80" opacity="0.18"/><path d="M128,40a96,96,0,1,0,96,96A96.11,96.11,0,0,0,128,40Zm0,176a80,80,0,1,1,80-80A80.09,80.09,0,0,1,128,216ZM173.66,90.34a8,8,0,0,1,0,11.32l-40,40a8,8,0,0,1-11.32-11.32l40-40A8,8,0,0,1,173.66,90.34ZM96,16a8,8,0,0,1,8-8h48a8,8,0,0,1,0,16H104A8,8,0,0,1,96,16Z"/></svg>',
+        click: 'startStretchingPlayer()',
+      },
+    ];
+
+    progGrid.innerHTML = progDefs.map((p) => {
+      const prog = p.key !== 'stretching' ? getSessionProgressInfo(p.key) : null;
+      const statusTag = prog && prog.done > 0
+        ? `<span class="tag ${prog.pct === 100 ? 'tag-mint' : 'tag-azure'}">${prog.pct === 100 ? 'Selesai hari ini' : `Lanjut (${prog.pct}%)`}</span>`
+        : `<span class="muted" style="font-size:11.5px;">${p.meta}</span>`;
+      return `
+        <button type="button" class="program-card" onclick="${p.click}">
+          <div class="program-top">
+            <div class="program-ico">${p.ico}</div>
+            <div class="program-arrow">&rarr;</div>
+          </div>
+          <div>
+            <div style="font-weight:700;font-size:15.5px;color:var(--text-strong);letter-spacing:-0.015em;">${p.title}</div>
+            <div class="soft" style="font-size:12px;margin-top:2px;">${p.desc}</div>
+          </div>
+          <div>${statusTag}</div>
+        </button>
+      `;
+    }).join('');
+  }
+}
+
+function renderGuidedPlayer() {
+  const plan = WORKOUT_PLANS[APP.activeSession];
+  const isDB = APP.equipMode === 'dumbbell';
+  const totalEx = plan.exercises.length;
+
+  document.getElementById('wp-title').textContent = `${plan.title.replace(/^[^·]+·\s*/, '')} (${isDB ? 'Dumbbell' : 'Tanpa Alat'})`;
+
+  // Render Step Dots (Warmup + 1..6)
+  const dotsEl = document.getElementById('wp-step-dots');
+  const dotBtns = [
+    `<button type="button" class="step-dot ${PLAYER.stepIdx === -1 ? 'active' : (PLAYER.stepIdx >= 0 ? 'done' : '')}" onclick="jumpPlayerStep(-1)">Pemanasan</button>`,
+    ...plan.exercises.map((ex, i) => {
+      const doneCount = (APP.workoutState.completed_sets[ex.id] || []).length;
+      const isComplete = doneCount >= ex.sets;
+      const cls = PLAYER.stepIdx === i ? 'active' : (isComplete ? 'done' : '');
+      return `<button type="button" class="step-dot mono ${cls}" onclick="jumpPlayerStep(${i})">${isComplete && PLAYER.stepIdx !== i ? '✓' : (i + 1)}</button>`;
+    }),
+  ];
+  dotsEl.innerHTML = dotBtns.join('');
+
+  const stage = document.getElementById('wp-stage');
+  const subEl = document.getElementById('wp-step-sub');
+  const prevBtn = document.getElementById('wp-btn-prev');
+  const nextBtn = document.getElementById('wp-btn-next');
+
+  // Screen 1: In-Card Rest Countdown
+  if (PLAYER.resting) {
+    subEl.textContent = 'Istirahat Antar Set';
+    prevBtn.style.visibility = 'hidden';
+    nextBtn.style.visibility = 'hidden';
+    stage.innerHTML = `
+      <div class="player-rest-screen">
+        <div class="hero-kicker"><span class="hero-rec-pill">Istirahat · Tarik Napas Pelan</span></div>
+        <div id="wp-rest-clock" class="player-rest-clock mono">00:${String(PLAYER.restLeft).padStart(2, '0')}</div>
+        <div style="font-size:13.5px;color:var(--hero-muted);">Berikutnya: <strong style="color:#fff;">${PLAYER.restNextLabel}</strong></div>
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;justify-content:center;">
+          <button type="button" class="btn btn-sm" style="background:rgba(255,255,255,0.16);color:#fff;border-color:rgba(255,255,255,0.28);" onclick="addPlayerRest(15)">+15 dtk</button>
+          <button type="button" class="btn btn-sm" style="background:#ffffff;color:#132746;border-color:transparent;" onclick="skipPlayerRest()">Lanjut Sekarang &rarr;</button>
+        </div>
+      </div>
+    `;
+    updateWorkoutProgress();
+    return;
+  }
+
+  prevBtn.style.visibility = PLAYER.stepIdx > -1 ? 'visible' : 'hidden';
+  nextBtn.style.visibility = PLAYER.stepIdx < totalEx ? 'visible' : 'hidden';
+
+  // Screen 2: Step 0 Quick Warm-Up Intro
+  if (PLAYER.stepIdx === -1) {
+    subEl.textContent = 'Langkah 0 · Pemanasan 3 Menit';
+    stage.innerHTML = `
+      <div class="glass-well" style="padding:18px;display:flex;flex-direction:column;gap:14px;">
+        <div>
+          <div class="micro-label"><span class="dot dot-azure"></span>Pemanasan Singkat (Biar Sendi Siap)</div>
+          <div style="font-size:15px;font-weight:700;color:var(--text-strong);margin-top:4px;">Lakuin sebentar sebelum mulai gerakan pertama:</div>
+        </div>
+        <div class="warmup-list" style="margin-top:0;">
+          ${plan.warmups.map((wText, idx) => {
+            const done = APP.workoutState.warmups.includes(idx);
+            return `<button type="button" class="warmup-chip ${done ? 'done' : ''}" onclick="toggleWarmup(${idx})">${done ? ICONS.check : '<span class="dot dot-azure"></span>'}${wText}</button>`;
+          }).join('')}
+        </div>
+        <button type="button" class="btn btn-primary player-cta" onclick="jumpPlayerStep(0)">Mulai Gerakan 1 &rarr;</button>
+      </div>
+    `;
+    updateWorkoutProgress();
+    return;
+  }
+
+  // Screen 3: Completion Celebration
+  if (PLAYER.stepIdx >= totalEx) {
+    subEl.textContent = 'Sesi Selesai';
+    prevBtn.style.visibility = 'visible';
+    nextBtn.style.visibility = 'hidden';
+    const info = getSessionProgressInfo(APP.activeSession);
+    stage.innerHTML = `
+      <div class="player-rest-screen">
+        <div class="hero-kicker"><span class="hero-rec-pill">Latihan Selesai</span></div>
+        <div style="font-size:26px;font-weight:800;letter-spacing:-0.025em;color:#fff;">Mantap, Khaiz!</div>
+        <div style="font-size:13.5px;color:var(--hero-muted);">Kamu menyelesaikan <strong style="color:#fff;">${info.done} dari ${info.total} set</strong> — progres otomatis masuk riwayat &amp; Heatmap.</div>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;justify-content:center;">
+          <button type="button" class="btn" style="background:#ffffff;color:#132746;border-color:transparent;" onclick="startStretchingPlayer()">Lanjut Stretching 5 Menit &rarr;</button>
+          <button type="button" class="btn" style="background:rgba(255,255,255,0.16);color:#fff;border-color:rgba(255,255,255,0.28);" onclick="exitWorkoutPlayer()">Selesai</button>
+        </div>
+      </div>
+    `;
+    updateWorkoutProgress();
+    return;
+  }
+
+  // Screen 4: ACTIVE SINGLE EXERCISE (Crystal Clear 1-Movement-Per-Screen!)
+  const ex = plan.exercises[PLAYER.stepIdx];
+  const displayName = isDB ? ex.dbName : ex.bwName;
+  const guideText = isDB ? ex.dbGuide : ex.bwGuide;
+  const doneArr = APP.workoutState.completed_sets[ex.id] || [];
+  const nextSetNum = Math.min(ex.sets, doneArr.length + 1);
+  const allDone = doneArr.length >= ex.sets;
+  const showWeight = isDB && ex.kind === 'weighted';
+  const curWeight = parseFloat(APP.workoutState.weights[ex.id]) || 5;
+
+  subEl.textContent = `Gerakan ${PLAYER.stepIdx + 1} dari ${totalEx}`;
+
+  const setPills = Array.from({ length: ex.sets }, (_, sIdx) => {
+    const n = sIdx + 1;
+    const isDone = doneArr.includes(n);
+    return `<button type="button" class="set-chip ${isDone ? 'done' : ''}" onclick="toggleSetInPlayer('${ex.id}', ${n})">${isDone ? '✓ ' : ''}Set ${n}</button>`;
+  }).join('');
+
+  let ctaHtml = '';
+  if (allDone) {
+    const nextLbl = PLAYER.stepIdx + 1 < totalEx
+      ? `Lanjut Gerakan ${PLAYER.stepIdx + 2} &rarr;`
+      : 'Selesaikan Latihan &rarr;';
+    ctaHtml = `<button type="button" class="btn btn-primary player-cta" onclick="jumpPlayerStep(${PLAYER.stepIdx + 1})">${nextLbl}</button>`;
+  } else if (ex.kind === 'timed') {
+    const holdSec = ex.holdSec || 40;
+    ctaHtml = PLAYER.holdRunning
+      ? `<div style="display:flex;gap:8px;"><button type="button" class="btn btn-primary player-cta" style="flex:1;" onclick="completeActiveSet('${ex.id}', ${nextSetNum})">Tahan: <span id="wp-hold-clock" class="mono">00:${String(PLAYER.holdLeft).padStart(2, '0')}</span> &middot; Selesai</button></div>`
+      : `<div style="display:flex;gap:8px;"><button type="button" class="btn btn-primary player-cta" style="flex:1;" onclick="startPlayerHold(${holdSec}, '${ex.id}', ${nextSetNum})">Mulai Tahan ${holdSec} Detik (Set ${nextSetNum})</button><button type="button" class="btn" onclick="completeActiveSet('${ex.id}', ${nextSetNum})">✓</button></div>`;
+  } else {
+    ctaHtml = `<button type="button" class="btn btn-primary player-cta" onclick="completeActiveSet('${ex.id}', ${nextSetNum})">Selesai Set ${nextSetNum} &rarr; Istirahat 60 dtk</button>`;
+  }
+
+  stage.innerHTML = `
+    <div class="player-stage">
+      <div class="player-img-stage">
+        <img src="${ex.img}" alt="${displayName}" />
+      </div>
+      <div class="player-info">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <span class="tag tag-azure">${ex.muscle}</span>
+          ${showWeight ? `
+            <div class="weight-stepper" title="Atur beban dumbbell">
+              <button type="button" class="step-btn" onclick="stepWeight('${ex.id}', -1)">&minus;</button>
+              <span class="step-val mono" id="wval-${ex.id}">${curWeight} kg</span>
+              <button type="button" class="step-btn" onclick="stepWeight('${ex.id}', 1)">+</button>
+            </div>
+          ` : ''}
+        </div>
+        <div style="font-size:20px;font-weight:800;letter-spacing:-0.02em;color:var(--text-strong);line-height:1.2;">${displayName}</div>
+        <div class="player-target-big mono">
+          ${allDone ? 'Semua Set Selesai' : `Set ${nextSetNum} dari ${ex.sets}`}
+          <span style="font-size:14px;font-weight:600;color:var(--muted);margin-left:6px;">&middot; ${ex.reps}</span>
+        </div>
+        <div class="ex-guide" style="margin-top:0;">${guideText}</div>
+        <div class="set-chips">${setPills}</div>
+        ${ctaHtml}
+      </div>
+    </div>
+  `;
+  updateWorkoutProgress();
+}
+
+function renderWorkoutUI() {
   document.querySelectorAll('.equip-btn').forEach((b) => {
     b.classList.toggle('active', b.dataset.equip === APP.equipMode);
   });
 
-  document.getElementById('strength-mode-panel')?.classList.toggle('hidden', isStretch);
-  document.getElementById('strength-day-tabs')?.classList.toggle('hidden', isStretch);
-  document.getElementById('stretching-mode-panel')?.classList.toggle('hidden', !isStretch);
+  document.getElementById('workout-hub-view')?.classList.toggle('hidden', PLAYER.view !== 'hub');
+  document.getElementById('workout-player-view')?.classList.toggle('hidden', PLAYER.view !== 'strength');
+  document.getElementById('stretching-player-view')?.classList.toggle('hidden', PLAYER.view !== 'stretching');
 
-  if (isStretch) {
+  if (PLAYER.view === 'hub') {
+    renderWorkoutHub();
+  } else if (PLAYER.view === 'strength') {
+    renderGuidedPlayer();
+  } else if (PLAYER.view === 'stretching') {
     renderStretchStudio();
+  }
+}
+
+function jumpPlayerStep(idx) {
+  clearPlayerTimers();
+  const plan = WORKOUT_PLANS[APP.activeSession];
+  PLAYER.stepIdx = Math.max(-1, Math.min(plan.exercises.length, idx));
+  renderGuidedPlayer();
+}
+window.jumpPlayerStep = jumpPlayerStep;
+
+function movePlayerStep(delta) {
+  jumpPlayerStep(PLAYER.stepIdx + delta);
+}
+window.movePlayerStep = movePlayerStep;
+
+function startPlayerHold(sec, exId, setNum) {
+  clearPlayerTimers();
+  PLAYER.holdRunning = true;
+  PLAYER.holdLeft = sec;
+  renderGuidedPlayer();
+  PLAYER.holdHandle = setInterval(() => {
+    PLAYER.holdLeft -= 1;
+    const el = document.getElementById('wp-hold-clock');
+    if (el) el.textContent = `00:${String(Math.max(0, PLAYER.holdLeft)).padStart(2, '0')}`;
+    if (PLAYER.holdLeft <= 0) {
+      clearPlayerTimers();
+      playBeep();
+      completeActiveSet(exId, setNum);
+    }
+  }, 1000);
+}
+window.startPlayerHold = startPlayerHold;
+
+function completeActiveSet(exId, setNum) {
+  clearPlayerTimers();
+  const plan = WORKOUT_PLANS[APP.activeSession];
+  const ex = plan.exercises[PLAYER.stepIdx];
+  const arr = APP.workoutState.completed_sets[exId] || [];
+  if (!arr.includes(setNum)) arr.push(setNum);
+  APP.workoutState.completed_sets[exId] = arr;
+  scheduleAutoSaveWorkout();
+
+  const isDB = APP.equipMode === 'dumbbell';
+  const allExDone = plan.exercises.every((e) => (APP.workoutState.completed_sets[e.id] || []).length >= e.sets);
+  if (allExDone) {
+    playBeep();
+    PLAYER.stepIdx = plan.exercises.length;
+    renderGuidedPlayer();
     return;
   }
 
-  document.getElementById('workout-session-heading').textContent = plan.title;
+  let nextStep = PLAYER.stepIdx;
+  let nextLabel = '';
+  if (arr.length < ex.sets) {
+    nextLabel = `Set ${arr.length + 1} dari ${ex.sets} · ${isDB ? ex.dbName : ex.bwName}`;
+  } else if (PLAYER.stepIdx + 1 < plan.exercises.length) {
+    nextStep = PLAYER.stepIdx + 1;
+    const nx = plan.exercises[nextStep];
+    nextLabel = `Gerakan ${nextStep + 1}: ${isDB ? nx.dbName : nx.bwName}`;
+  } else {
+    nextStep = plan.exercises.length;
+    nextLabel = 'Sesi Selesai';
+  }
 
-  // Render warm-up checklist
-  document.getElementById('warmup-list').innerHTML = plan.warmups.map((wText, idx) => {
-    const done = APP.workoutState.warmups.includes(idx);
-    return `<button type="button" class="warmup-chip ${done ? 'done' : ''}" onclick="toggleWarmup(${idx})">${done ? ICONS.check : '<span class="dot dot-azure"></span>'}${wText}</button>`;
-  }).join('');
+  PLAYER.resting = true;
+  PLAYER.restLeft = 60;
+  PLAYER.restNextLabel = nextLabel;
+  PLAYER.pendingNextStep = nextStep;
+  renderGuidedPlayer();
 
-  // Render clean self-explanatory exercise cards
-  const container = document.getElementById('exercises-container');
-  container.innerHTML = plan.exercises.map((ex, i) => {
-    const doneArr = APP.workoutState.completed_sets[ex.id] || [];
-    const allDone = doneArr.length >= ex.sets;
-    const displayName = isDB ? ex.dbName : ex.bwName;
-    const guideText = isDB ? ex.dbGuide : ex.bwGuide;
-    const showWeight = isDB && ex.kind === 'weighted';
-    const curWeight = parseFloat(APP.workoutState.weights[ex.id]) || 5;
-
-    const chips = Array.from({ length: ex.sets }, (_, sIdx) => {
-      const n = sIdx + 1;
-      const isDone = doneArr.includes(n);
-      return `<button type="button" class="set-chip ${isDone ? 'done' : ''}" onclick="toggleSet('${ex.id}', ${n})">${isDone ? '✓ ' : ''}Set ${n}</button>`;
-    }).join('');
-
-    let rightControl = '';
-    if (ex.kind === 'timed') {
-      rightControl = `<button type="button" class="btn btn-sm" onclick="startRestTimer(${ex.holdSec || 40}, '${displayName}')">Mulai Timer ${ex.holdSec || 40} dtk</button>`;
-    } else if (showWeight) {
-      rightControl = `
-        <div class="weight-stepper" title="Atur beban dumbbell">
-          <button type="button" class="step-btn" onclick="stepWeight('${ex.id}', -1)">&minus;</button>
-          <span class="step-val mono" id="wval-${ex.id}">${curWeight} kg</span>
-          <button type="button" class="step-btn" onclick="stepWeight('${ex.id}', 1)">+</button>
-        </div>
-      `;
+  PLAYER.restHandle = setInterval(() => {
+    PLAYER.restLeft -= 1;
+    const clk = document.getElementById('wp-rest-clock');
+    if (clk) clk.textContent = `00:${String(Math.max(0, PLAYER.restLeft)).padStart(2, '0')}`;
+    if (PLAYER.restLeft <= 0) {
+      playBeep();
+      skipPlayerRest();
     }
-
-    return `
-      <div class="ex-card ${allDone ? 'ex-complete' : ''}">
-        <div class="ex-tile"><img src="${ex.img}" alt="${displayName}" loading="lazy" /></div>
-        <div style="min-width:0;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-            <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-              <span class="ex-step-num mono">${i + 1}</span>
-              <div style="font-weight:600;font-size:15px;color:var(--text-strong);letter-spacing:-0.015em;">${displayName}</div>
-            </div>
-            <span class="tag ${allDone ? 'tag-mint' : ''}">${ex.sets} set &middot; ${ex.reps}</span>
-          </div>
-          <div class="muted" style="font-size:11.5px;margin-top:3px;">Target otot: <span class="soft">${ex.muscle}</span></div>
-          <div class="ex-guide">${guideText}</div>
-          <div class="ex-actions-row">
-            <div class="set-chips">${chips}</div>
-            ${rightControl}
-          </div>
-        </div>
-      </div>
-    `;
-  }).join('');
-
-  updateWorkoutProgress();
+  }, 1000);
 }
+window.completeActiveSet = completeActiveSet;
+
+function addPlayerRest(delta) {
+  PLAYER.restLeft = Math.min(180, PLAYER.restLeft + delta);
+  const clk = document.getElementById('wp-rest-clock');
+  if (clk) clk.textContent = `00:${String(PLAYER.restLeft).padStart(2, '0')}`;
+}
+window.addPlayerRest = addPlayerRest;
+
+function skipPlayerRest() {
+  const nextStep = PLAYER.pendingNextStep != null ? PLAYER.pendingNextStep : PLAYER.stepIdx;
+  clearPlayerTimers();
+  PLAYER.stepIdx = nextStep;
+  renderGuidedPlayer();
+}
+window.skipPlayerRest = skipPlayerRest;
+
+function toggleSetInPlayer(exId, setNum) {
+  const arr = APP.workoutState.completed_sets[exId] || [];
+  const idx = arr.indexOf(setNum);
+  if (idx >= 0) {
+    arr.splice(idx, 1);
+    APP.workoutState.completed_sets[exId] = arr;
+    scheduleAutoSaveWorkout();
+    renderGuidedPlayer();
+  } else {
+    completeActiveSet(exId, setNum);
+  }
+}
+window.toggleSetInPlayer = toggleSetInPlayer;
 
 function toggleWarmup(idx) {
   const pos = APP.workoutState.warmups.indexOf(idx);
   if (pos >= 0) APP.workoutState.warmups.splice(pos, 1);
   else APP.workoutState.warmups.push(idx);
-  renderWorkoutUI();
+  renderGuidedPlayer();
 }
 window.toggleWarmup = toggleWarmup;
 
@@ -1076,26 +1450,12 @@ function stepWeight(exId, delta) {
 }
 window.stepWeight = stepWeight;
 
-function toggleSet(exId, setNum) {
-  const arr = APP.workoutState.completed_sets[exId] || [];
-  const idx = arr.indexOf(setNum);
-  const justChecked = idx < 0;
-  if (justChecked) {
-    arr.push(setNum);
-    startRestTimer(75, 'Istirahat Antar Set');
-  } else {
-    arr.splice(idx, 1);
-  }
-  APP.workoutState.completed_sets[exId] = arr;
-  renderWorkoutUI();
-  scheduleAutoSaveWorkout();
-}
-window.toggleSet = toggleSet;
-
 function scheduleAutoSaveWorkout() {
   const badge = document.getElementById('workout-autosave-badge');
-  badge.className = 'tag';
-  badge.textContent = 'Menyimpan...';
+  if (badge) {
+    badge.className = 'tag';
+    badge.textContent = 'Menyimpan...';
+  }
   clearTimeout(APP.saveDebounce);
   APP.saveDebounce = setTimeout(async () => {
     try {
@@ -1109,9 +1469,10 @@ function scheduleAutoSaveWorkout() {
           weights: APP.workoutState.weights,
         }),
       });
-      // Sync local cached history without jolting UI scroll
       const fresh = await api('/api/dashboard');
       APP.dashboard.workouts = fresh.workouts;
+      APP.dashboard.heatmap = fresh.heatmap;
+      APP.dashboard.recovery = fresh.recovery;
       renderWorkoutHistory();
       updateWorkoutProgress();
     } catch (err) {
@@ -1120,13 +1481,15 @@ function scheduleAutoSaveWorkout() {
   }, 350);
 }
 
-document.getElementById('btn-reset-workout').addEventListener('click', () => {
-  if (!confirm('Reset semua centang set untuk sesi hari ini?')) return;
+document.getElementById('btn-reset-workout')?.addEventListener('click', () => {
+  if (!confirm('Reset semua progres set untuk sesi hari ini?')) return;
+  clearPlayerTimers();
   APP.workoutState.completed_sets = {};
   APP.workoutState.warmups = [];
-  renderWorkoutUI();
+  PLAYER.stepIdx = -1;
+  renderGuidedPlayer();
   scheduleAutoSaveWorkout();
-  toast('Centang sesi hari ini direset.');
+  toast('Progres sesi hari ini direset.');
 });
 
 function renderWorkoutHistory() {

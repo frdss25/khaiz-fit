@@ -1241,6 +1241,167 @@ tr:last-child td { border-bottom: none; }
   gap: 10px;
 }
 
+/* ==================== GUIDED 2-STEP WORKOUT HUB & 1-MOVEMENT PLAYER ==================== */
+.program-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.program-card {
+  position: relative;
+  padding: 16px;
+  border-radius: var(--radius-lg);
+  background: var(--glass-tile);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 10px 24px -12px rgba(16, 38, 76, 0.16), inset 0 1.5px 0 var(--glass-specular);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  font-family: inherit;
+  color: var(--text);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease, box-shadow 0.2s ease;
+}
+.program-card:hover {
+  transform: translateY(-3px);
+  background: var(--glass-tile-hover);
+  box-shadow: 0 16px 32px -12px rgba(16, 38, 76, 0.24), inset 0 1.5px 0 var(--glass-specular);
+}
+.program-card:active { transform: scale(0.98); }
+.program-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.program-ico {
+  width: 42px; height: 42px;
+  border-radius: 13px;
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
+  color: var(--accent-icon);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.program-arrow {
+  width: 30px; height: 30px;
+  border-radius: 50%;
+  background: var(--dock-active-bg);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  flex-shrink: 0;
+  transition: transform 0.18s ease;
+}
+.program-card:hover .program-arrow { transform: translateX(3px); }
+
+.step-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.step-dot {
+  min-width: 32px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-tile);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.step-dot.active {
+  background: var(--dock-active-bg);
+  color: #ffffff;
+  border-color: transparent;
+  transform: scale(1.06);
+}
+.step-dot.done {
+  background: var(--mint-bg);
+  color: var(--mint);
+  border-color: rgba(5, 150, 105, 0.35);
+}
+
+.player-stage {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  gap: 18px;
+  align-items: center;
+  animation: viewReveal 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.player-img-stage {
+  background: #ffffff;
+  border-radius: 20px;
+  padding: 18px;
+  box-shadow: 0 14px 32px -12px rgba(15, 34, 68, 0.24), inset 0 1px 0 #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 210px;
+}
+.player-img-stage img {
+  width: 100%;
+  max-height: 195px;
+  object-fit: contain;
+  display: block;
+}
+.player-info {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.player-target-big {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--text-strong);
+}
+.player-cta {
+  padding: 14px 20px;
+  font-size: 14.5px;
+  border-radius: 16px;
+  width: 100%;
+}
+
+.player-rest-screen {
+  padding: 28px 20px;
+  border-radius: 22px;
+  background: var(--hero-bg);
+  border: 1px solid var(--hero-border);
+  box-shadow: var(--hero-shadow);
+  color: #ffffff;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  animation: modalPop 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.player-rest-clock {
+  font-size: 52px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  color: #ffffff;
+}
+
+@media (max-width: 720px) {
+  .program-grid { grid-template-columns: 1fr; }
+  .player-stage { grid-template-columns: 1fr; gap: 14px; }
+  .player-img-stage { min-height: 160px; padding: 14px; }
+  .player-img-stage img { max-height: 148px; }
+}
+
 /* ==================== FLOATING REST TIMER ==================== */
 .floating-timer {
   position: fixed;

@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="manifest" href="/static/manifest.json" />
-  <link rel="stylesheet" href="/static/styles.css?v=14" />
+  <link rel="stylesheet" href="/static/styles.css?v=15" />
   <title>Khaiz Fit — Personal Performance Studio</title>
   <script>
     (function() {
@@ -318,107 +318,115 @@
           </div>
         </section>
 
-        <!-- ==================== TAB 3: LATIHAN & STRETCHING 5 MENIT ==================== -->
+        <!-- ==================== TAB 3: GUIDED WORKOUT HUB & 1-PER-SCREEN PLAYER ==================== -->
         <section id="view-workouts" class="stack hidden view-animate">
-          <div class="glass card stack" style="gap:15px;">
-            <div class="card-head" style="margin-bottom:0;">
-              <div>
-                <div class="card-title">Latihan Rumah &amp; Stretching</div>
-                <div class="muted" style="font-size:12px;margin-top:2px;">Pilih latihan kekuatan atau panduan Stretching 5 Menit habis lari &amp; futsal.</div>
+          <!-- VIEW A: CLEAN WORKOUT HUB (Default view — zero clutter!) -->
+          <div id="workout-hub-view" class="stack">
+            <!-- Smart Today Recommendation Hero Card -->
+            <div id="workout-hero-rec" class="hero-sapphire"></div>
+
+            <!-- 4 Clean Program Cards (2x2 Grid) + Simple Equipment Switch -->
+            <div class="glass card stack" style="gap:14px;">
+              <div class="card-head" style="margin-bottom:0;flex-wrap:wrap;">
+                <div>
+                  <div class="card-title">Pilih Program Latihan</div>
+                  <div class="muted" style="font-size:12px;">Tap 1 program — langsung dipandu 1 gerakan per layar sampai beres.</div>
+                </div>
+                <div class="equip-toggle" aria-label="Pilih alat">
+                  <button class="equip-btn active" data-equip="bodyweight">Tanpa Alat</button>
+                  <button class="equip-btn" data-equip="dumbbell">Pakai Dumbbell</button>
+                </div>
               </div>
-              <span id="workout-autosave-badge" class="tag">Siap mulai</span>
+
+              <div id="workout-program-grid" class="program-grid"></div>
             </div>
 
-            <!-- Mode Selector: Tanpa Alat / Dumbbell & Bar / Stretching 5 Menit -->
-            <div class="workout-controls">
-              <div class="equip-toggle" aria-label="Pilih mode latihan">
-                <button class="equip-btn active" data-equip="bodyweight">Tanpa Alat</button>
-                <button class="equip-btn" data-equip="dumbbell">Dumbbell &amp; Bar</button>
-                <button class="equip-btn" data-equip="stretching">Stretching 5 Menit</button>
+            <div class="glass card">
+              <div class="card-head">
+                <div class="card-title">Riwayat Latihan Rumah</div>
               </div>
-              <div id="strength-day-tabs" class="session-tabs">
-                <button class="session-tab-btn active" data-session="strength_a">Senin &middot; Upper</button>
-                <button class="session-tab-btn" data-session="strength_b">Rabu &middot; Lower + Core</button>
-                <button class="session-tab-btn" data-session="strength_c">Jumat &middot; Full Body</button>
-              </div>
-            </div>
-
-            <!-- STRENGTH SECTION -->
-            <div id="strength-mode-panel" class="stack" style="gap:14px;">
-              <div class="session-progress-box">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-                  <div style="font-size:13px;font-weight:700;color:var(--text-strong);" id="workout-session-heading">Senin &middot; Upper Body</div>
-                  <div class="mono muted" style="font-size:12px;" id="workout-progress-text">0 / 0 set selesai (0%)</div>
-                </div>
-                <div class="progress-track">
-                  <div id="workout-progress-fill" class="progress-fill" style="width:0%;"></div>
-                </div>
-              </div>
-
-              <div class="warmup-box">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                  <div class="micro-label"><span class="dot dot-azure"></span>Langkah 0 &middot; Pemanasan (5 Menit)</div>
-                  <span class="muted" style="font-size:11px;">Tap untuk centang</span>
-                </div>
-                <div id="warmup-list" class="warmup-list"></div>
-              </div>
-
-              <div id="exercises-container" class="stack" style="gap:11px;"></div>
-
-              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding-top:4px;">
-                <button id="btn-reset-workout" type="button" class="btn btn-sm btn-ghost">Reset Centang Hari Ini</button>
-                <button id="btn-manual-rest" type="button" class="btn btn-sm" onclick="startRestTimer(60, 'Istirahat')">Timer Istirahat 60 dtk</button>
-              </div>
-            </div>
-
-            <!-- STRETCHING 5 MENIT STUDIO (Built-in Anatomy SVG + 30s Kiri/Kanan Timer) -->
-            <div id="stretching-mode-panel" class="stack hidden" style="gap:14px;">
-              <div id="stretch-pose-tabs" class="session-tabs" style="align-self:flex-start;"></div>
-              <div class="stretch-stage-grid">
-                <div class="stretch-svg-box">
-                  <div id="stretch-svg-stage"></div>
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:11.5px;" class="muted">
-                    <span style="display:inline-flex;align-items:center;gap:6px;">
-                      <span class="dot dot-amber"></span>Area otot yang ketarik
-                    </span>
-                    <span id="stretch-counter" class="mono">1 / 5</span>
-                  </div>
-                </div>
-
-                <div class="stretch-timer-box">
-                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                    <div id="stretch-title" style="font-size:15px;font-weight:700;color:var(--text-strong);"></div>
-                    <span id="stretch-target" class="tag tag-azure"></span>
-                  </div>
-                  <ul id="stretch-cues" style="margin:0;padding-left:16px;font-size:12.5px;color:var(--text-soft);line-height:1.55;"></ul>
-
-                  <div class="glass-well" style="padding:12px 13px;display:flex;flex-direction:column;gap:9px;">
-                    <div style="display:flex;justify-content:space-between;align-items:center;">
-                      <div style="display:flex;gap:5px;">
-                        <button id="st-side-left" type="button" class="btn btn-sm btn-primary">Kiri</button>
-                        <button id="st-side-right" type="button" class="btn btn-sm">Kanan</button>
-                      </div>
-                      <div id="st-timer-val" class="mono" style="font-size:22px;font-weight:700;color:var(--text-strong);">00:30</div>
-                    </div>
-                    <div class="progress-track" style="margin-top:0;">
-                      <div id="st-timer-bar" class="progress-fill" style="width:100%;"></div>
-                    </div>
-                    <div style="display:flex;gap:7px;">
-                      <button id="st-btn-toggle" type="button" class="btn btn-primary btn-sm" style="flex:1;">Mulai 30 dtk</button>
-                      <button id="st-btn-reset" type="button" class="btn btn-sm">Reset</button>
-                      <button id="st-btn-next" type="button" class="btn btn-sm">Lanjut &rarr;</button>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <div id="workout-history"></div>
             </div>
           </div>
 
-          <div class="glass card">
-            <div class="card-head">
-              <div class="card-title">Riwayat Latihan Rumah</div>
+          <!-- VIEW B: GUIDED 1-MOVEMENT-PER-SCREEN STRENGTH PLAYER -->
+          <div id="workout-player-view" class="glass card stack hidden" style="gap:14px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm" onclick="exitWorkoutPlayer()">&larr; Kembali</button>
+              <div style="text-align:center;flex:1;min-width:140px;">
+                <div id="wp-title" style="font-weight:700;font-size:14.5px;color:var(--text-strong);">Upper Body</div>
+                <div id="wp-step-sub" class="muted mono" style="font-size:11.5px;">Gerakan 1 dari 6</div>
+              </div>
+              <span id="workout-autosave-badge" class="tag">Siap</span>
             </div>
-            <div id="workout-history"></div>
+
+            <div class="progress-track" style="margin-top:0;">
+              <div id="workout-progress-fill" class="progress-fill" style="width:0%;"></div>
+            </div>
+
+            <!-- Numbered Step Dots (tap to jump anytime) -->
+            <div id="wp-step-dots" class="step-dots"></div>
+
+            <!-- Active Single-Exercise / Rest / Complete Stage -->
+            <div id="wp-stage"></div>
+
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:4px;border-top:1px solid var(--glass-border-subtle);flex-wrap:wrap;">
+              <button id="wp-btn-prev" type="button" class="btn btn-sm btn-ghost" onclick="movePlayerStep(-1)">&larr; Sebelumnya</button>
+              <button id="btn-reset-workout" type="button" class="btn btn-sm btn-ghost">Reset Sesi Ini</button>
+              <button id="wp-btn-next" type="button" class="btn btn-sm btn-ghost" onclick="movePlayerStep(1)">Lewati &rarr;</button>
+            </div>
+          </div>
+
+          <!-- VIEW C: DEDICATED STRETCHING 5 MENIT PLAYER -->
+          <div id="stretching-player-view" class="glass card stack hidden" style="gap:14px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+              <button type="button" class="btn btn-sm" onclick="exitWorkoutPlayer()">&larr; Kembali</button>
+              <div style="text-align:center;">
+                <div style="font-weight:700;font-size:14.5px;color:var(--text-strong);">Stretching 5 Menit</div>
+                <div class="muted" style="font-size:11.5px;">Pemulihan Betis, Paha &amp; Pinggul</div>
+              </div>
+              <span id="stretch-counter" class="tag tag-azure mono">1 / 5</span>
+            </div>
+
+            <div id="stretch-pose-tabs" class="session-tabs" style="align-self:flex-start;"></div>
+
+            <div class="stretch-stage-grid">
+              <div class="stretch-svg-box">
+                <div id="stretch-svg-stage"></div>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:11.5px;" class="muted">
+                  <span style="display:inline-flex;align-items:center;gap:6px;">
+                    <span class="dot dot-amber"></span>Area otot yang ketarik
+                  </span>
+                  <span>Tahan diam &middot; napas pelan</span>
+                </div>
+              </div>
+
+              <div class="stretch-timer-box">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                  <div id="stretch-title" style="font-size:15px;font-weight:700;color:var(--text-strong);"></div>
+                  <span id="stretch-target" class="tag tag-azure"></span>
+                </div>
+                <ul id="stretch-cues" style="margin:0;padding-left:16px;font-size:12.5px;color:var(--text-soft);line-height:1.55;"></ul>
+
+                <div class="glass-well" style="padding:12px 13px;display:flex;flex-direction:column;gap:9px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <div style="display:flex;gap:5px;">
+                      <button id="st-side-left" type="button" class="btn btn-sm btn-primary">Kiri</button>
+                      <button id="st-side-right" type="button" class="btn btn-sm">Kanan</button>
+                    </div>
+                    <div id="st-timer-val" class="mono" style="font-size:22px;font-weight:700;color:var(--text-strong);">00:30</div>
+                  </div>
+                  <div class="progress-track" style="margin-top:0;">
+                    <div id="st-timer-bar" class="progress-fill" style="width:100%;"></div>
+                  </div>
+                  <div style="display:flex;gap:7px;">
+                    <button id="st-btn-toggle" type="button" class="btn btn-primary btn-sm" style="flex:1;">Mulai 30 dtk</button>
+                    <button id="st-btn-reset" type="button" class="btn btn-sm">Reset</button>
+                    <button id="st-btn-next" type="button" class="btn btn-sm">Lanjut &rarr;</button>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -872,6 +880,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script src="/static/app.js?v=14"></script>
+  <script src="/static/app.js?v=15"></script>
 </body>
 </html>
