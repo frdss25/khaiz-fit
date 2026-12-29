@@ -137,6 +137,31 @@ def init_schema(db: DBWrapper):
             UNIQUE(user_id, log_date, session_key)
         )
         """,
+        f"""
+        CREATE TABLE IF NOT EXISTS meal_logs (
+            id {pk},
+            user_id INTEGER NOT NULL REFERENCES users(id),
+            log_date TEXT NOT NULL,
+            meal_name TEXT NOT NULL,
+            calories INTEGER NOT NULL DEFAULT 0,
+            protein_g {real_t} NOT NULL DEFAULT 0,
+            portion {real_t} NOT NULL DEFAULT 1.0,
+            created_at TEXT NOT NULL
+        )
+        """,
+        f"""
+        CREATE TABLE IF NOT EXISTS activity_logs (
+            id {pk},
+            user_id INTEGER NOT NULL REFERENCES users(id),
+            log_date TEXT NOT NULL,
+            activity_type TEXT NOT NULL,
+            duration_min INTEGER NOT NULL DEFAULT 45,
+            intensity TEXT NOT NULL DEFAULT 'Sedang',
+            calories INTEGER NOT NULL DEFAULT 0,
+            notes TEXT DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """,
     ]
     for stmt in statements:
         db.execute(stmt)

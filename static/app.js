@@ -171,9 +171,50 @@ const ICONS = {
   heart: '<svg class="icon icon-sm c-coral" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>',
   cube3d: '<svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7l-9-5Z"/><path d="M3 7l9 5 9-5"/><path d="M12 22V12"/></svg>',
   ig: '<svg class="icon icon-sm" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>',
-  send: '<svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>',
+  send: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M15.387 17.944l-2.089-4.116h-3.065L15.387 24l5.15-10.172h-3.066l-2.084 4.116z" fill="currentColor" opacity="0.65"/><path d="M10.233 0L3.463 13.828h4.09l2.68-5.324 2.68 5.324h4.09L10.233 0z" fill="currentColor"/></svg>',
   ext: '<svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>',
 };
+
+// ==================== THEME ENGINE (SAPPHIRE FROST LIGHT <-> MIDNIGHT GLASS DARK) ====================
+function isDarkTheme() {
+  return document.documentElement.getAttribute('data-theme') === 'dark';
+}
+function syncThemeButtons() {
+  const dark = isDarkTheme();
+  const moonPath = '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+  const sunPath = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>';
+  const topIco = document.getElementById('theme-ico-top');
+  const sideIco = document.getElementById('theme-ico-side');
+  const sideLbl = document.getElementById('theme-lbl-side');
+  if (topIco) topIco.innerHTML = dark ? sunPath : moonPath;
+  if (sideIco) sideIco.innerHTML = dark ? sunPath : moonPath;
+  if (sideLbl) sideLbl.textContent = dark ? 'Mode Terang' : 'Mode Gelap';
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', dark ? '#070D19' : '#E8F0FA');
+}
+function toggleTheme() {
+  const nextDark = !isDarkTheme();
+  if (nextDark) {
+    document.documentElement.setAttribute('data-theme', 'dark');
+    localStorage.setItem('khaizfit_theme', 'dark');
+  } else {
+    document.documentElement.removeAttribute('data-theme');
+    localStorage.setItem('khaizfit_theme', 'light');
+  }
+  syncThemeButtons();
+  redrawActiveCharts();
+}
+document.getElementById('btn-theme-top')?.addEventListener('click', toggleTheme);
+document.getElementById('btn-theme-side')?.addEventListener('click', toggleTheme);
+syncThemeButtons();
+
+function getGreetingID() {
+  const h = new Date().getHours();
+  if (h < 11) return 'Selamat pagi,';
+  if (h < 15) return 'Selamat siang,';
+  if (h < 19) return 'Selamat sore,';
+  return 'Selamat malam,';
+}
 
 // ==================== FORMATTERS ====================
 function fmtPace(sec) {
@@ -202,27 +243,8 @@ function toast(msg) {
   el._t = setTimeout(() => el.classList.add('hidden'), 3200);
 }
 
-// ==================== 3D TILT + SPECULAR GLARE ====================
-function bind3DTilt() {
-  if (window.matchMedia('(pointer: coarse)').matches) return;
-  document.querySelectorAll('.glass-3d').forEach((card) => {
-    if (card._tiltBound) return;
-    card._tiltBound = true;
-    card.addEventListener('mousemove', (e) => {
-      const r = card.getBoundingClientRect();
-      const x = (e.clientX - r.left) / r.width;
-      const y = (e.clientY - r.top) / r.height;
-      const rotY = (x - 0.5) * 6.5;
-      const rotX = (0.5 - y) * 6.5;
-      card.style.setProperty('--gx', `${(x * 100).toFixed(1)}%`);
-      card.style.setProperty('--gy', `${(y * 100).toFixed(1)}%`);
-      card.style.transform = `perspective(950px) rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg) translateY(-2px)`;
-    });
-    card.addEventListener('mouseleave', () => {
-      card.style.transform = 'perspective(950px) rotateX(0deg) rotateY(0deg) translateY(0px)';
-    });
-  });
-}
+// Calm liquid glass transitions are pure CSS (no dizzying 3D wobble)
+function bind3DTilt() {}
 
 function buildRingSVG(pct, colorA, colorB, centerLabel, uid) {
   const clamped = Math.max(0, Math.min(100, pct || 0));
@@ -319,25 +341,109 @@ document.getElementById('btn-logout-modal').addEventListener('click', doLogout);
 
 // ==================== NAVIGATION ====================
 const TAB_META = {
-  overview: ['Beranda', 'Ringkasan performa lari, komposisi tubuh & habit'],
-  runs: ['Lari & Aolon GPX', 'Impor GPX Aolon, visual rute 3D & ekspor Strava'],
-  workouts: ['Latihan Rumah', 'Program body recomposition 3x seminggu'],
-  body: ['Tubuh & Habit', 'Berat badan, tidur dari Aolon, VO2max & tracker rokok'],
+  overview: ['Beranda', 'Ringkasan performa lari, nutrisi & pemulihan'],
+  runs: ['Lari & Aolon GPX', 'Impor GPX Aolon, rute 3D, analitik & Strava'],
+  workouts: ['Latihan & Stretching', 'Program kekuatan rumah & stretching 5 menit'],
+  body: ['Nutrisi & Tubuh', 'Tracker kalori & protein, berat badan & tidur Aolon'],
 };
+
+function updateHeaderTitle(tab) {
+  if (tab === 'overview' && APP.user) {
+    document.getElementById('page-sub').textContent = getGreetingID();
+    document.getElementById('page-title').textContent = APP.user.display_name || 'Khaiz Firdaus';
+  } else {
+    document.getElementById('page-sub').textContent = TAB_META[tab][1];
+    document.getElementById('page-title').textContent = TAB_META[tab][0];
+  }
+}
 
 function switchTab(tab) {
   APP.activeTab = tab;
   ['overview', 'runs', 'workouts', 'body'].forEach((t) => {
-    document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+    const el = document.getElementById(`view-${t}`);
+    const isMatch = t === tab;
+    el.classList.toggle('hidden', !isMatch);
+    if (isMatch) {
+      el.classList.remove('view-animate');
+      void el.offsetWidth;
+      el.classList.add('view-animate');
+    }
   });
   document.querySelectorAll('[data-tab]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.tab === tab);
   });
-  document.getElementById('page-title').textContent = TAB_META[tab][0];
-  document.getElementById('page-sub').textContent = TAB_META[tab][1];
-  setTimeout(() => { bind3DTilt(); redrawActiveCharts(); }, 40);
+  updateHeaderTitle(tab);
+  setTimeout(() => { redrawActiveCharts(); }, 40);
 }
 window.switchTab = switchTab;
+
+function goQuickMeal() {
+  switchTab('body');
+  setTimeout(() => {
+    document.getElementById('nutrition-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 60);
+}
+window.goQuickMeal = goQuickMeal;
+
+function openStretchTab() {
+  APP.equipMode = 'stretching';
+  switchTab('workouts');
+  renderWorkoutUI();
+}
+window.openStretchTab = openStretchTab;
+
+function openQuickIG() {
+  const r = APP.dashboard?.featured_run || APP.dashboard?.runs?.[0];
+  if (!r) {
+    toast('Upload file GPX dulu untuk bikin stiker IG Story.');
+    switchTab('runs');
+    return;
+  }
+  openIGStudio(r.id);
+}
+window.openQuickIG = openQuickIG;
+
+function openActivityModal() {
+  const inp = document.getElementById('act-date');
+  if (inp) inp.value = APP.dashboard?.today || new Date().toISOString().slice(0, 10);
+  document.getElementById('activity-modal').classList.remove('hidden');
+}
+window.openActivityModal = openActivityModal;
+
+document.getElementById('btn-close-activity')?.addEventListener('click', () => {
+  document.getElementById('activity-modal').classList.add('hidden');
+});
+
+document.getElementById('activity-form')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    await api('/api/activities', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        log_date: document.getElementById('act-date').value,
+        activity_type: document.getElementById('act-type').value,
+        duration_min: parseInt(document.getElementById('act-dur').value || '45', 10),
+        intensity: document.getElementById('act-int').value,
+        notes: document.getElementById('act-notes').value.trim(),
+      }),
+    });
+    document.getElementById('activity-modal').classList.add('hidden');
+    document.getElementById('act-notes').value = '';
+    toast('Aktivitas tersimpan & Heatmap diperbarui!');
+    await loadDashboard();
+  } catch (err) {
+    toast(err.message);
+  }
+});
+
+async function deleteActivity(id) {
+  if (!confirm('Hapus catatan aktivitas ini?')) return;
+  await api(`/api/activities/${id}`, { method: 'DELETE' });
+  toast('Aktivitas dihapus.');
+  await loadDashboard();
+}
+window.deleteActivity = deleteActivity;
 
 document.querySelectorAll('[data-tab]').forEach((btn) => {
   btn.addEventListener('click', () => switchTab(btn.dataset.tab));
@@ -354,6 +460,15 @@ async function loadDashboard() {
   document.getElementById('user-initials').textContent = initials;
   document.getElementById('sidebar-name').textContent = data.user.display_name;
   document.getElementById('sidebar-handle').textContent = `@${data.user.username}`;
+  updateHeaderTitle(APP.activeTab);
+
+  // Sync topbar official Strava status pill
+  const sDot = document.getElementById('topbar-strava-dot');
+  const sTxt = document.getElementById('topbar-strava-text');
+  if (sDot && sTxt) {
+    sDot.className = `dot ${data.user.strava_connected ? 'dot-mint' : 'dot-amber'}`;
+    sTxt.textContent = data.user.strava_connected ? 'Strava' : 'Connect';
+  }
 
   renderOverview();
   renderRunsList();
@@ -370,91 +485,175 @@ async function loadDashboard() {
   setTimeout(() => { bind3DTilt(); redrawActiveCharts(); }, 60);
 }
 
-// ==================== TAB 1: OVERVIEW ====================
+// ==================== TAB 1: OVERVIEW (REFERENCE LUXURY LAYOUT) ====================
 function renderOverview() {
-  const { kpis, user, featured_run } = APP.dashboard;
+  const { kpis, user, featured_run, nutrition_today, recovery, heatmap, timeline } = APP.dashboard;
+  const nut = nutrition_today || { total_cal: 0, deficit_target: 1900, total_protein: 0, protein_target: 115, verdict_code: 'empty', verdict_title: 'Belum ada log' };
+  const rec = recovery || { status: 'fresh', label: 'Kaki Segar', note: '', streak_days: 0, active_days_7d: 0 };
   const wCur = kpis.latest_weight ?? 75;
   const wTarget = user.target_weight_kg || 68;
-  const diffKg = +(wCur - wTarget).toFixed(1);
-  // Progress toward target from 75 baseline (or capped 0-100)
-  const weightPct = diffKg <= 0 ? 100 : Math.max(12, Math.min(95, Math.round(100 - (diffKg / 10) * 100)));
-  const sleepPct = kpis.latest_sleep_min ? Math.min(100, Math.round((kpis.latest_sleep_min / 420) * 100)) : 0;
-  const kmPct = Math.min(100, Math.round((kpis.total_km / 40) * 100));
-  const cigVal = kpis.latest_cigs ?? 0;
-  const cigPct = user.smoke_quota > 0 ? Math.min(100, Math.round((cigVal / user.smoke_quota) * 100)) : 0;
-  const cigSafe = cigVal <= user.smoke_quota;
+
+  // 1. Hero Midnight Navy Glass Card
+  const heroEl = document.getElementById('overview-hero-card');
+  if (heroEl) {
+    const recDot = rec.status === 'high' ? 'dot-coral' : (rec.status === 'moderate' ? 'dot-amber' : 'dot-mint');
+    if (featured_run) {
+      heroEl.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;">
+          <div style="min-width:0;">
+            <div class="hero-kicker">
+              <span class="hero-rec-pill"><span class="dot ${recDot}"></span>${rec.label}</span>
+              <span>${featured_run.run_date}</span>
+            </div>
+            <div class="hero-big mono">${featured_run.distance_km.toFixed(2)} <span>km &middot; ${fmtPace(featured_run.avg_pace_s)}</span></div>
+            <div class="hero-sub">
+              <span>${featured_run.avg_hr ? `HR ${featured_run.avg_hr} bpm` : featured_run.source}</span>
+              <span style="opacity:0.45;">&bull;</span>
+              <span>Total ${kpis.total_km.toFixed(1)} km (${kpis.total_runs} sesi)</span>
+            </div>
+          </div>
+          <div class="hero-arrow" aria-hidden="true">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </div>
+        </div>
+      `;
+    } else {
+      heroEl.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;">
+          <div>
+            <div class="hero-kicker"><span class="hero-rec-pill"><span class="dot ${recDot}"></span>${rec.label}</span></div>
+            <div class="hero-big">Siap Mulai Lari</div>
+            <div class="hero-sub">Upload file GPX dari Aolon Navi R5 untuk mulai analitik lengkap.</div>
+          </div>
+          <div class="hero-arrow">&rarr;</div>
+        </div>
+      `;
+    }
+  }
+
+  // 2. Ringkasan Hari Ini — 3 Unified Monochrome Frosted Tiles (Phosphor Duotone Icons)
+  const vBadge = document.getElementById('ov-verdict-badge');
+  if (vBadge) {
+    vBadge.className = `tag ${nut.verdict_code === 'good' ? 'tag-mint' : (nut.verdict_code === 'warn' ? 'tag-amber' : (nut.verdict_code === 'high' ? 'tag-coral' : 'tag-azure'))}`;
+    vBadge.textContent = nut.verdict_title;
+  }
 
   document.getElementById('kpi-grid').innerHTML = `
-    <div class="glass glass-3d kpi-3d">
-      <div>
-        <div class="micro-label"><span class="dot dot-mint"></span>Total Jarak</div>
-        <div class="kpi-val mono">${kpis.total_km.toFixed(1)}<span class="kpi-unit">km</span></div>
-        <div class="kpi-sub">${kpis.total_runs} sesi &middot; Terjauh ${kpis.longest_km.toFixed(2)} km</div>
+    <div class="metric-tile" onclick="goQuickMeal()">
+      <div class="metric-tile-ico">
+        <svg width="19" height="19" viewBox="0 0 256 256" fill="currentColor">
+          <path opacity="0.2" d="M208,144a80,80,0,0,1-160,0c0-30.57,14.42-58.26,31-80a8,8,0,0,1,12.6,0L112,92,140.4,34.4a8,8,0,0,1,13.68-.69C182.16,64.86,208,101.47,208,144Z"/>
+          <path d="M173.79,51.48a221.25,221.25,0,0,0-41.67-34.34,8,8,0,0,0-8.24,0A221.25,221.25,0,0,0,82.21,51.48C54.59,80.48,40,112.47,40,144a88,88,0,0,0,176,0C216,112.47,201.41,80.48,173.79,51.48ZM128,216a72.08,72.08,0,0,1-72-72c0-57.23,55.47-105,72-118,16.53,13,72,60.75,72,118A72.08,72.08,0,0,1,128,216Z"/>
+        </svg>
       </div>
-      ${buildRingSVG(kmPct, '#34d399', '#38bdf8', `${kmPct}%`, 'km')}
+      <div class="metric-tile-val mono">${nut.total_cal.toLocaleString('id-ID')}</div>
+      <div class="metric-tile-sub">/ ${nut.deficit_target.toLocaleString('id-ID')} kkal</div>
     </div>
 
-    <div class="glass glass-3d kpi-3d">
-      <div>
-        <div class="micro-label"><span class="dot dot-azure"></span>Berat Badan</div>
-        <div class="kpi-val mono">${wCur}<span class="kpi-unit">kg</span></div>
-        <div class="kpi-sub">BMI ${kpis.bmi ?? '—'} &middot; ${diffKg > 0 ? `${diffKg} kg ke target` : 'Target tercapai'}</div>
+    <div class="metric-tile" onclick="goQuickMeal()">
+      <div class="metric-tile-ico">
+        <svg width="19" height="19" viewBox="0 0 256 256" fill="currentColor">
+          <circle cx="128" cy="128" r="88" opacity="0.2"/>
+          <path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm0-144a56,56,0,1,0,56,56A56.06,56.06,0,0,0,128,72Zm0,96a40,40,0,1,1,40-40A40,40,0,0,1,128,168Zm0-56a16,16,0,1,0,16,16A16,16,0,0,0,128,112Z"/>
+        </svg>
       </div>
-      ${buildRingSVG(weightPct, '#60a5fa', '#818cf8', `${wTarget}`, 'wt')}
+      <div class="metric-tile-val mono">${Math.round(nut.total_protein)}g</div>
+      <div class="metric-tile-sub">/ ${nut.protein_target}g protein</div>
     </div>
 
-    <div class="glass glass-3d kpi-3d">
-      <div>
-        <div class="micro-label"><span class="dot dot-azure"></span>Tidur &amp; VO2max</div>
-        <div class="kpi-val mono">${fmtSleep(kpis.latest_sleep_min)}</div>
-        <div class="kpi-sub">VO2max Aolon <strong style="color:var(--text);">${kpis.latest_vo2max ?? '—'}</strong></div>
+    <div class="metric-tile" onclick="switchTab('body')">
+      <div class="metric-tile-ico">
+        <svg width="19" height="19" viewBox="0 0 256 256" fill="currentColor">
+          <path opacity="0.2" d="M232,102c0,66-104,122-104,122S24,168,24,102A54,54,0,0,1,78,48c22.59,0,41.94,12.31,50,32,8.06-19.69,27.41-32,50-32A54,54,0,0,1,232,102Z"/>
+          <path d="M178,40c-20.65,0-38.73,8.88-50,23.89C116.73,48.88,98.65,40,78,40a62.07,62.07,0,0,0-62,62c0,70,103.79,126.66,108.21,129a8,8,0,0,0,7.58,0C136.21,228.66,240,172,240,102A62.07,62.07,0,0,0,178,40ZM128,214.8C109.74,204.16,32,155.69,32,102A46.06,46.06,0,0,1,78,56c19.45,0,35.78,10.36,42.6,27a8,8,0,0,0,14.8,0c6.82-16.67,23.15-27,42.6-27a46.06,46.06,0,0,1,46,46C224,155.61,146.24,204.15,128,214.8Z"/>
+        </svg>
       </div>
-      ${buildRingSVG(sleepPct, '#60a5fa', '#34d399', `${sleepPct}%`, 'slp')}
-    </div>
-
-    <div class="glass glass-3d kpi-3d">
-      <div>
-        <div class="micro-label"><span class="dot ${cigSafe ? 'dot-amber' : 'dot-coral'}"></span>Kuota Rokok</div>
-        <div class="kpi-val mono">${kpis.latest_cigs ?? '—'}<span class="kpi-unit">/ ${user.smoke_quota}</span></div>
-        <div class="kpi-sub">${cigSafe ? 'Dalam batas harian' : 'Melebihi batas harian'}</div>
-      </div>
-      ${buildRingSVG(cigPct, cigSafe ? '#f59e0b' : '#fb7185', '#f97316', `${cigVal}/${user.smoke_quota}`, 'cig')}
+      <div class="metric-tile-val mono">${wCur} kg</div>
+      <div class="metric-tile-sub">Target ${wTarget} &middot; ${fmtSleep(kpis.latest_sleep_min)}</div>
     </div>
   `;
 
-  // Today's Agenda
+  // 3. Consistency Heatmap (84 days = 12 weeks) + Recovery Radar
+  const sBadge = document.getElementById('streak-badge');
+  if (sBadge) sBadge.textContent = `${rec.active_days_7d}x minggu ini · ${rec.streak_days}h streak`;
+  const recBox = document.getElementById('recovery-note-box');
+  if (recBox) {
+    const dCls = rec.status === 'high' ? 'dot-coral' : (rec.status === 'moderate' ? 'dot-amber' : 'dot-mint');
+    recBox.innerHTML = `<div style="display:flex;align-items:center;gap:7px;font-weight:700;color:var(--text-strong);margin-bottom:2px;"><span class="dot ${dCls}"></span>${rec.label}</div><div class="soft">${rec.note}</div>`;
+  }
+  const hmGrid = document.getElementById('heatmap-grid');
+  if (hmGrid && heatmap) {
+    hmGrid.innerHTML = heatmap.map((cell, idx) => `
+      <div class="hm-cell lv-${cell.level}" data-hm-idx="${idx}" title="${cell.date}: ${cell.items.length ? cell.items.join(', ') : 'Rest'}"></div>
+    `).join('');
+    hmGrid.querySelectorAll('.hm-cell').forEach((el) => {
+      el.addEventListener('click', () => {
+        hmGrid.querySelectorAll('.hm-cell.selected').forEach((x) => x.classList.remove('selected'));
+        el.classList.add('selected');
+        const c = heatmap[Number(el.dataset.hmIdx)];
+        const det = document.getElementById('heatmap-detail');
+        if (det && c) {
+          det.innerHTML = `<strong style="color:var(--text-strong);">${c.date}</strong> &middot; ${c.items.length ? c.items.join(' &middot; ') : 'Hari istirahat (Rest)'}`;
+        }
+      });
+    });
+  }
+
+  // 4. Unified Timeline (Runs + Optional Non-GPS Activities)
+  const tlEl = document.getElementById('overview-timeline');
+  if (tlEl) {
+    const items = (timeline || []).slice(0, 4);
+    if (!items.length) {
+      tlEl.innerHTML = '';
+    } else {
+      tlEl.innerHTML = `<div class="micro-label" style="margin-top:2px;">Aktivitas Terakhir</div>` + items.map((it) => `
+        <div class="timeline-row">
+          <div style="min-width:0;">
+            <div style="font-weight:700;font-size:12.5px;color:var(--text-strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${it.title}</div>
+            <div class="muted" style="font-size:11.5px;">${it.date} &middot; ${it.meta}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+            <span class="mono soft" style="font-size:11.5px;font-weight:600;">${it.calories} kkal</span>
+            ${it.kind === 'activity' ? `<button type="button" class="btn btn-sm btn-ghost" style="padding:4px 7px;" onclick="deleteActivity(${it.id})" title="Hapus">&times;</button>` : ''}
+          </div>
+        </div>
+      `).join('');
+    }
+  }
+
+  // 5. Today's Agenda
   const dow = new Date().getDay();
   const ag = WEEKLY_AGENDA[dow];
   document.getElementById('today-badge').textContent = ag.day;
   let btnHtml = '';
   if (ag.action === 'runs') {
-    btnHtml = `<button class="btn btn-primary btn-sm" style="margin-top:12px;" onclick="switchTab('runs')">Upload GPX Habis Lari</button>`;
+    btnHtml = `<button class="btn btn-primary btn-sm" style="margin-top:10px;" onclick="switchTab('runs')">Upload GPX Habis Lari</button>`;
   } else if (ag.action) {
-    btnHtml = `<button class="btn btn-primary btn-sm" style="margin-top:12px;" onclick="APP.activeSession='${ag.action}';switchTab('workouts');loadWorkoutSession('${ag.action}')">Buka Sesi Latihan</button>`;
+    btnHtml = `<button class="btn btn-primary btn-sm" style="margin-top:10px;" onclick="APP.equipMode='bodyweight';APP.activeSession='${ag.action}';switchTab('workouts');loadWorkoutSession('${ag.action}')">Buka Sesi Latihan</button>`;
   }
   document.getElementById('today-plan').innerHTML = `
-    <div style="font-size:16px;font-weight:700;letter-spacing:-0.015em;">${ag.type}</div>
-    <div class="soft" style="font-size:13px;margin-top:5px;">${ag.desc}</div>
+    <div style="font-size:15px;font-weight:700;letter-spacing:-0.015em;color:var(--text-strong);">${ag.type}</div>
+    <div class="soft" style="font-size:12.5px;margin-top:4px;">${ag.desc}</div>
     ${btnHtml}
   `;
 
-  // PR Strip
+  // 6. PR Strip
   document.getElementById('pr-strip').innerHTML = `
-    <div class="glass-well" style="padding:12px 10px;text-align:center;">
+    <div class="stat-mini" style="text-align:center;">
       <div class="micro-label" style="justify-content:center;">5K Terbaik</div>
-      <div class="mono metric-val">${kpis.best_5k_time_s ? fmtDur(kpis.best_5k_time_s) : '—'}</div>
+      <div class="mono stat-mini-val">${kpis.best_5k_time_s ? fmtDur(kpis.best_5k_time_s) : '—'}</div>
     </div>
-    <div class="glass-well" style="padding:12px 10px;text-align:center;">
+    <div class="stat-mini" style="text-align:center;">
       <div class="micro-label" style="justify-content:center;">1K Tercepat</div>
-      <div class="mono metric-val">${kpis.fastest_1k_s ? fmtPace(kpis.fastest_1k_s).replace('/km', '') : '—'}<span class="metric-unit">/km</span></div>
+      <div class="mono stat-mini-val">${kpis.fastest_1k_s ? fmtPace(kpis.fastest_1k_s).replace('/km', '') : '—'}</div>
     </div>
-    <div class="glass-well" style="padding:12px 10px;text-align:center;">
+    <div class="stat-mini" style="text-align:center;">
       <div class="micro-label" style="justify-content:center;">Terjauh</div>
-      <div class="mono metric-val">${kpis.longest_km.toFixed(2)}<span class="metric-unit">km</span></div>
+      <div class="mono stat-mini-val">${kpis.longest_km.toFixed(2)} km</div>
     </div>
   `;
 
-  // Latest run preview with 3D route
+  // 7. Latest run preview with 3D route
   const ovRun = document.getElementById('overview-latest-run');
   if (!featured_run) {
     ovRun.innerHTML = `<div class="muted">Belum ada data lari. Impor file .gpx dari Aolon untuk mulai.</div>`;
@@ -462,33 +661,33 @@ function renderOverview() {
     ovRun.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
         <div>
-          <div style="font-weight:600;font-size:16px;letter-spacing:-0.015em;color:var(--text-strong);">${featured_run.title}</div>
+          <div style="font-weight:700;font-size:15px;color:var(--text-strong);">${featured_run.title}</div>
           <div class="muted" style="font-size:12px;margin-top:2px;">${featured_run.run_date} &middot; ${featured_run.source}</div>
         </div>
         <div style="display:flex;gap:7px;flex-wrap:wrap;">
           <button class="btn btn-sm" onclick="openIGStudio(${featured_run.id})">${ICONS.ig} Stiker IG</button>
           ${featured_run.strava_activity_id
-            ? `<a class="btn btn-coral btn-sm" href="https://www.strava.com/activities/${featured_run.strava_activity_id}" target="_blank">${ICONS.ext} Lihat Strava</a>`
+            ? `<a class="btn btn-coral btn-sm" href="https://www.strava.com/activities/${featured_run.strava_activity_id}" target="_blank">${ICONS.send} Lihat Strava</a>`
             : (featured_run.has_strava_gpx
               ? `<button class="btn btn-coral btn-sm" onclick="pushRunToStrava(${featured_run.id}, this)">${ICONS.send} Kirim Strava</button>`
               : '')}
         </div>
       </div>
       <div class="grid-3" style="margin-bottom:12px;">
-        <div class="glass-well" style="padding:11px 13px;">
+        <div class="stat-mini">
           <div class="micro-label">Jarak</div>
-          <div class="mono metric-val">${featured_run.distance_km.toFixed(2)}<span class="metric-unit">km</span></div>
+          <div class="mono stat-mini-val">${featured_run.distance_km.toFixed(2)} km</div>
         </div>
-        <div class="glass-well" style="padding:11px 13px;">
+        <div class="stat-mini">
           <div class="micro-label">Avg Pace</div>
-          <div class="mono metric-val">${fmtPace(featured_run.avg_pace_s).replace('/km', '')}<span class="metric-unit">/km</span></div>
+          <div class="mono stat-mini-val">${fmtPace(featured_run.avg_pace_s)}</div>
         </div>
-        <div class="glass-well" style="padding:11px 13px;">
-          <div class="micro-label"><span class="dot dot-coral"></span>Heart Rate</div>
-          <div class="mono metric-val">${featured_run.avg_hr ? `${featured_run.avg_hr}<span class="metric-unit">bpm</span>` : '—'}</div>
+        <div class="stat-mini">
+          <div class="micro-label">Heart Rate</div>
+          <div class="mono stat-mini-val">${featured_run.avg_hr ? `${featured_run.avg_hr} bpm` : '—'}</div>
         </div>
       </div>
-      ${featured_run.route_points && featured_run.route_points.length > 2 ? `<div class="stage-well"><canvas id="ov-route-canvas" height="175"></canvas></div>` : ''}
+      ${featured_run.route_points && featured_run.route_points.length > 2 ? `<div class="stage-well"><canvas id="ov-route-canvas" height="190"></canvas></div>` : ''}
     `;
   }
 }
@@ -778,6 +977,7 @@ function updateWorkoutProgress() {
 
 function renderWorkoutUI() {
   const plan = WORKOUT_PLANS[APP.activeSession];
+  const isStretch = APP.equipMode === 'stretching';
   const isDB = APP.equipMode === 'dumbbell';
 
   document.querySelectorAll('.session-tab-btn').forEach((b) => {
@@ -786,6 +986,16 @@ function renderWorkoutUI() {
   document.querySelectorAll('.equip-btn').forEach((b) => {
     b.classList.toggle('active', b.dataset.equip === APP.equipMode);
   });
+
+  document.getElementById('strength-mode-panel')?.classList.toggle('hidden', isStretch);
+  document.getElementById('strength-day-tabs')?.classList.toggle('hidden', isStretch);
+  document.getElementById('stretching-mode-panel')?.classList.toggle('hidden', !isStretch);
+
+  if (isStretch) {
+    renderStretchStudio();
+    return;
+  }
+
   document.getElementById('workout-session-heading').textContent = plan.title;
 
   // Render warm-up checklist
@@ -990,8 +1200,379 @@ window.startRestTimer = startRestTimer;
 window.adjustRestTimer = adjustRestTimer;
 window.stopRestTimer = stopRestTimer;
 
+// ==================== STRETCHING 5 MENIT STUDIO ====================
+const STRETCH_POSES = [
+  {
+    short: '1. Betis',
+    title: 'Betis (Dorong Tembok)',
+    target: 'Betis',
+    cues: [
+      'Kaki belakang <strong>lurus penuh</strong> &amp; tumit wajib nempel lantai.',
+      'Kaki depan ditekuk, dorong pinggul pelan ke arah tembok.',
+      'Tahan diam 30 detik sambil napas pelan sampai betis ketarik enak.',
+    ],
+    svg: `<svg viewBox="0 0 360 198" style="width:100%;height:auto;display:block;">
+      <defs><marker id="stA1" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="var(--azure)"/></marker></defs>
+      <line x1="28" y1="176" x2="320" y2="176" stroke="var(--muted)" stroke-width="2" opacity="0.4" stroke-linecap="round"/>
+      <rect x="292" y="18" width="14" height="158" rx="3" fill="var(--muted)" opacity="0.22"/>
+      <line x1="292" y1="18" x2="292" y2="176" stroke="var(--muted)" stroke-width="2" opacity="0.5"/>
+      <ellipse class="muscle-glow" cx="122" cy="147" rx="10" ry="20" transform="rotate(33 122 147)" fill="var(--amber)"/>
+      <path d="M 176 92 L 142 132 L 108 172 L 130 172" fill="none" stroke="var(--text-strong)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M 176 92 L 222 126 L 210 172 L 234 172" fill="none" stroke="var(--text-strong)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+      <line x1="176" y1="92" x2="224" y2="54" stroke="var(--text-strong)" stroke-width="13" stroke-linecap="round"/>
+      <circle cx="240" cy="37" r="13" fill="var(--text-strong)"/>
+      <path d="M 222 57 L 256 64 L 289 60" fill="none" stroke="var(--text-strong)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+      <line x1="234" y1="92" x2="274" y2="92" stroke="var(--azure)" stroke-width="2.5" marker-end="url(#stA1)"/>
+      <text x="220" y="110" font-size="12" font-weight="600" fill="var(--azure)">Dorong pelan</text>
+      <line x1="88" y1="138" x2="112" y2="145" stroke="var(--amber)" stroke-width="1.8"/>
+      <text x="14" y="135" font-size="12" font-weight="600" fill="var(--amber)">Betis ketarik</text>
+      <text x="66" y="193" font-size="11.5" fill="var(--muted)">Tumit nempel lantai</text>
+    </svg>`,
+  },
+  {
+    short: '2. Paha Depan',
+    title: 'Paha Depan (Tarik Tumit)',
+    target: 'Paha Depan',
+    cues: [
+      'Satu tangan pegangan tembok/kursi biar stabil.',
+      'Tarik tumit pelan ke arah pantat, <strong>kedua lutut rapat</strong>.',
+      'Badan tetap tegak, jangan condong ke depan.',
+    ],
+    svg: `<svg viewBox="0 0 360 198" style="width:100%;height:auto;display:block;">
+      <defs><marker id="stA2" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="var(--azure)"/></marker></defs>
+      <line x1="48" y1="176" x2="316" y2="176" stroke="var(--muted)" stroke-width="2" opacity="0.4" stroke-linecap="round"/>
+      <rect x="66" y="18" width="14" height="158" rx="3" fill="var(--muted)" opacity="0.22"/>
+      <line x1="80" y1="18" x2="80" y2="176" stroke="var(--muted)" stroke-width="2" opacity="0.5"/>
+      <ellipse class="muscle-glow" cx="171" cy="126" rx="10" ry="20" fill="var(--amber)"/>
+      <path d="M 164 102 L 164 142 L 166 172 L 146 172" fill="none" stroke="var(--text-strong)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity="0.5"/>
+      <path d="M 172 102 L 176 144 L 220 116" fill="none" stroke="var(--text-strong)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+      <line x1="168" y1="102" x2="168" y2="58" stroke="var(--text-strong)" stroke-width="13" stroke-linecap="round"/>
+      <circle cx="166" cy="36" r="13" fill="var(--text-strong)"/>
+      <path d="M 164 62 L 122 72 L 84 70" fill="none" stroke="var(--text-strong)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" opacity="0.65"/>
+      <path d="M 173 62 L 194 96 L 220 116" fill="none" stroke="var(--text-strong)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M 236 128 Q 242 104 222 92" fill="none" stroke="var(--azure)" stroke-width="2.5" marker-end="url(#stA2)"/>
+      <text x="242" y="102" font-size="12" font-weight="600" fill="var(--azure)">Tarik pelan</text>
+      <text x="88" y="54" font-size="11.5" fill="var(--muted)">Pegangan</text>
+      <line x1="184" y1="130" x2="210" y2="152" stroke="var(--amber)" stroke-width="1.8"/>
+      <text x="214" y="158" font-size="12" font-weight="600" fill="var(--amber)">Paha depan ketarik</text>
+    </svg>`,
+  },
+  {
+    short: '3. Paha Blkg',
+    title: 'Paha Belakang (Duduk)',
+    target: 'Hamstring',
+    cues: [
+      '1 kaki lurus ke depan, 1 kaki ditekuk santai ke dalam.',
+      'Condongkan dada pelan ke arah lutut — <strong>nggak perlu maksa nyentuh jari kaki</strong>.',
+      'Punggung rileks agak lurus sambil napas dalam.',
+    ],
+    svg: `<svg viewBox="0 0 360 198" style="width:100%;height:auto;display:block;">
+      <defs><marker id="stA3" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="var(--azure)"/></marker></defs>
+      <line x1="36" y1="176" x2="324" y2="176" stroke="var(--muted)" stroke-width="3" opacity="0.4" stroke-linecap="round"/>
+      <ellipse class="muscle-glow" cx="154" cy="170" rx="28" ry="8" fill="var(--amber)"/>
+      <path d="M 104 166 L 140 150 L 160 166" fill="none" stroke="var(--text-strong)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity="0.42"/>
+      <path d="M 104 166 L 184 166 L 260 166 L 264 146" fill="none" stroke="var(--text-strong)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+      <line x1="104" y1="164" x2="148" y2="104" stroke="var(--text-strong)" stroke-width="13" stroke-linecap="round"/>
+      <circle cx="164" cy="86" r="13" fill="var(--text-strong)"/>
+      <path d="M 148 106 L 194 128 L 238 152" fill="none" stroke="var(--text-strong)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M 184 68 Q 214 78 228 102" fill="none" stroke="var(--azure)" stroke-width="2.5" marker-end="url(#stA3)"/>
+      <text x="206" y="68" font-size="12" font-weight="600" fill="var(--azure)">Condong pelan</text>
+      <text x="102" y="194" font-size="12" font-weight="600" fill="var(--amber)">Paha belakang ketarik</text>
+    </svg>`,
+  },
+  {
+    short: '4. Pinggul',
+    title: 'Pinggul (Posisi Melamar)',
+    target: 'Hip Flexor',
+    cues: [
+      'Kasih alas handuk/bantal di bawah lutut belakang biar empuk.',
+      'Kaki depan ditekuk 90°, badan tetap tegak.',
+      'Dorong pinggul pelan ke depan — <strong>ampuh buat pegel lari &amp; futsal</strong>.',
+    ],
+    svg: `<svg viewBox="0 0 360 198" style="width:100%;height:auto;display:block;">
+      <defs><marker id="stA4" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="var(--azure)"/></marker></defs>
+      <line x1="36" y1="176" x2="324" y2="176" stroke="var(--muted)" stroke-width="2" opacity="0.4" stroke-linecap="round"/>
+      <rect x="108" y="166" width="44" height="10" rx="5" fill="var(--azure)" opacity="0.28"/>
+      <ellipse class="muscle-glow" cx="163" cy="126" rx="11" ry="18" transform="rotate(24 163 126)" fill="var(--amber)"/>
+      <path d="M 170 112 L 130 164 L 68 170" fill="none" stroke="var(--text-strong)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M 170 112 L 230 116 L 232 172 L 254 172" fill="none" stroke="var(--text-strong)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity="0.65"/>
+      <line x1="170" y1="112" x2="172" y2="58" stroke="var(--text-strong)" stroke-width="13" stroke-linecap="round"/>
+      <circle cx="174" cy="36" r="13" fill="var(--text-strong)"/>
+      <path d="M 174 62 L 196 92 L 226 110" fill="none" stroke="var(--text-strong)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+      <line x1="186" y1="88" x2="226" y2="88" stroke="var(--azure)" stroke-width="2.5" marker-end="url(#stA4)"/>
+      <text x="198" y="76" font-size="12" font-weight="600" fill="var(--azure)">Dorong pinggul</text>
+      <line x1="118" y1="120" x2="152" y2="126" stroke="var(--amber)" stroke-width="1.8"/>
+      <text x="18" y="114" font-size="12" font-weight="600" fill="var(--amber)">Pangkal paha</text>
+      <text x="18" y="129" font-size="12" font-weight="600" fill="var(--amber)">ketarik</text>
+      <text x="98" y="193" font-size="11.5" fill="var(--muted)">Alas bantal</text>
+    </svg>`,
+  },
+  {
+    short: '5. Angka 4',
+    title: 'Bokong & Pinggang (Angka 4)',
+    target: 'Glute',
+    cues: [
+      'Tiduran telentang, kepala &amp; punggung rileks nempel matras/kasur.',
+      'Tumpangkan engkel kanan di atas lutut kiri (bentuk angka 4).',
+      'Pegang belakang paha kiri, <strong>tarik pelan ke arah dada</strong>.',
+    ],
+    svg: `<svg viewBox="0 0 360 198" style="width:100%;height:auto;display:block;">
+      <defs><marker id="stA5" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="var(--azure)"/></marker></defs>
+      <line x1="28" y1="176" x2="328" y2="176" stroke="var(--muted)" stroke-width="3" opacity="0.4" stroke-linecap="round"/>
+      <ellipse class="muscle-glow" cx="206" cy="154" rx="16" ry="11" transform="rotate(-18 206 154)" fill="var(--amber)"/>
+      <circle cx="68" cy="158" r="13" fill="var(--text-strong)"/>
+      <line x1="88" y1="166" x2="186" y2="166" stroke="var(--text-strong)" stroke-width="13" stroke-linecap="round"/>
+      <path d="M 186 164 L 176 92 L 238 88 L 248 78" fill="none" stroke="var(--text-strong)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity="0.52"/>
+      <path d="M 188 164 L 236 128 L 178 106" fill="none" stroke="var(--text-strong)" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M 96 162 L 138 140 L 176 124" fill="none" stroke="var(--text-strong)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+      <line x1="162" y1="88" x2="122" y2="104" stroke="var(--azure)" stroke-width="2.5" marker-end="url(#stA5)"/>
+      <text x="64" y="84" font-size="12" font-weight="600" fill="var(--azure)">Tarik ke dada</text>
+      <text x="242" y="122" font-size="11.5" fill="var(--muted)">Silang angka 4</text>
+      <line x1="222" y1="154" x2="246" y2="156" stroke="var(--amber)" stroke-width="1.8"/>
+      <text x="250" y="160" font-size="12" font-weight="600" fill="var(--amber)">Bokong ketarik</text>
+    </svg>`,
+  },
+];
+
+const STRETCH = { idx: 0, side: 'left', sec: 30, handle: null };
+
+function stopStretchTimer() {
+  if (STRETCH.handle) {
+    clearInterval(STRETCH.handle);
+    STRETCH.handle = null;
+  }
+  const btn = document.getElementById('st-btn-toggle');
+  if (btn) btn.textContent = STRETCH.sec === 0 ? 'Ulangi 30 dtk' : (STRETCH.sec < 30 ? 'Lanjutkan' : 'Mulai 30 dtk');
+}
+function updateStretchTimerUI() {
+  const tv = document.getElementById('st-timer-val');
+  const tb = document.getElementById('st-timer-bar');
+  const bl = document.getElementById('st-side-left');
+  const br = document.getElementById('st-side-right');
+  if (tv) tv.textContent = `00:${String(STRETCH.sec).padStart(2, '0')}`;
+  if (tb) tb.style.width = `${(STRETCH.sec / 30) * 100}%`;
+  if (bl) bl.className = `btn btn-sm ${STRETCH.side === 'left' ? 'btn-primary' : ''}`;
+  if (br) br.className = `btn btn-sm ${STRETCH.side === 'right' ? 'btn-primary' : ''}`;
+}
+function resetStretchTimer() {
+  stopStretchTimer();
+  STRETCH.sec = 30;
+  const btn = document.getElementById('st-btn-toggle');
+  if (btn) btn.textContent = 'Mulai 30 dtk';
+  updateStretchTimerUI();
+}
+function renderStretchStudio() {
+  const p = STRETCH_POSES[STRETCH.idx];
+  const tabs = document.getElementById('stretch-pose-tabs');
+  if (tabs) {
+    tabs.innerHTML = STRETCH_POSES.map((item, i) => `
+      <button type="button" class="session-tab-btn ${i === STRETCH.idx ? 'active' : ''}" data-st-idx="${i}">${item.short}</button>
+    `).join('');
+    tabs.querySelectorAll('button').forEach((b) => {
+      b.addEventListener('click', () => {
+        STRETCH.idx = Number(b.dataset.stIdx);
+        STRETCH.side = 'left';
+        resetStretchTimer();
+        renderStretchStudio();
+      });
+    });
+  }
+  const svgStage = document.getElementById('stretch-svg-stage');
+  if (svgStage) svgStage.innerHTML = p.svg;
+  const titleEl = document.getElementById('stretch-title');
+  if (titleEl) titleEl.textContent = p.title;
+  const targetEl = document.getElementById('stretch-target');
+  if (targetEl) targetEl.textContent = p.target;
+  const cntEl = document.getElementById('stretch-counter');
+  if (cntEl) cntEl.textContent = `${STRETCH.idx + 1} / ${STRETCH_POSES.length}`;
+  const cuesEl = document.getElementById('stretch-cues');
+  if (cuesEl) cuesEl.innerHTML = p.cues.map((c) => `<li>${c}</li>`).join('');
+  updateStretchTimerUI();
+}
+
+document.getElementById('st-btn-toggle')?.addEventListener('click', () => {
+  if (STRETCH.handle) { stopStretchTimer(); return; }
+  if (STRETCH.sec <= 0) STRETCH.sec = 30;
+  document.getElementById('st-btn-toggle').textContent = 'Jeda';
+  updateStretchTimerUI();
+  STRETCH.handle = setInterval(() => {
+    STRETCH.sec -= 1;
+    updateStretchTimerUI();
+    if (STRETCH.sec <= 0) {
+      stopStretchTimer();
+      playBeep();
+      if (STRETCH.side === 'left') {
+        STRETCH.side = 'right';
+        STRETCH.sec = 30;
+        document.getElementById('st-btn-toggle').textContent = 'Lanjut Kanan (30 dtk)';
+        updateStretchTimerUI();
+        toast('Sisi kiri selesai — pindah ke kaki kanan!');
+      } else {
+        document.getElementById('st-btn-toggle').textContent = 'Selesai! Ganti gerakan';
+        toast('Mantap! Lanjut ke gerakan berikutnya.');
+      }
+    }
+  }, 1000);
+});
+document.getElementById('st-btn-reset')?.addEventListener('click', resetStretchTimer);
+document.getElementById('st-btn-next')?.addEventListener('click', () => {
+  STRETCH.idx = (STRETCH.idx + 1) % STRETCH_POSES.length;
+  STRETCH.side = 'left';
+  resetStretchTimer();
+  renderStretchStudio();
+});
+document.getElementById('st-side-left')?.addEventListener('click', () => { STRETCH.side = 'left'; resetStretchTimer(); });
+document.getElementById('st-side-right')?.addEventListener('click', () => { STRETCH.side = 'right'; resetStretchTimer(); });
+
+// ==================== QUICK NUTRITION & INDONESIAN MEAL ESTIMATOR ====================
+const MEAL_PRESETS = [
+  { name: 'Nasi 1 Porsi', cal: 260, prot: 5 },
+  { name: 'Nasi ½ Porsi', cal: 130, prot: 2.5 },
+  { name: 'Ayam Bakar (1 ptg)', cal: 240, prot: 27 },
+  { name: 'Ayam Geprek (lauk)', cal: 310, prot: 25 },
+  { name: 'Ayam Madura (lauk)', cal: 340, prot: 26 },
+  { name: 'Telur Rebus/Ceplok', cal: 85, prot: 7 },
+  { name: 'Tahu + Tempe (2 ptg)', cal: 165, prot: 12 },
+  { name: 'Ikan Bandeng / Gurame', cal: 250, prot: 28 },
+  { name: 'Nasi Rames + Sop + Telur', cal: 520, prot: 18 },
+  { name: 'Mie Instan + 1 Telur', cal: 460, prot: 15 },
+  { name: 'Minuman Manis / Kopi Susu', cal: 180, prot: 2 },
+  { name: 'Pisang / Buah', cal: 95, prot: 1.5 },
+];
+
+const INDO_FOOD_DB = [
+  ['soto ayam', 380, 22], ['soto daging', 440, 26], ['bakso', 390, 20],
+  ['mie ayam', 450, 18], ['nasi padang', 680, 28], ['rendang', 290, 22],
+  ['sate ayam', 380, 30], ['pecel lele', 540, 26], ['lele', 240, 21],
+  ['nasi goreng', 560, 16], ['bubur ayam', 360, 16], ['gado', 420, 15],
+  ['ketoprak', 460, 15], ['warteg', 520, 20], ['rames', 520, 18],
+  ['geprek', 560, 27], ['madura', 580, 28], ['ayam bakar', 240, 27],
+  ['ayam goreng', 280, 25], ['dada ayam', 200, 32], ['ikan', 240, 26],
+  ['bandeng', 260, 27], ['gurame', 260, 28], ['telur', 85, 7],
+  ['tahu', 75, 6], ['tempe', 95, 7], ['gorengan', 140, 2],
+  ['martabak', 320, 6], ['nasi uduk', 460, 12], ['nasi kuning', 480, 14],
+  ['roti', 210, 6], ['oat', 220, 8], ['susu', 150, 8], ['whey', 120, 24],
+  ['kopi susu', 190, 3], ['es teh manis', 120, 0], ['boba', 340, 2],
+  ['pisang', 95, 1.5], ['apel', 80, 0.5], ['alpukat', 230, 3],
+  ['indomie', 380, 8], ['mie', 390, 9], ['seblak', 420, 10],
+  ['siomay', 340, 15], ['batagor', 420, 14], ['rawon', 450, 25],
+  ['gudeg', 520, 15], ['opor', 310, 22], ['sop', 210, 12], ['nasi', 260, 5],
+];
+
+function renderNutritionSection() {
+  const nut = APP.dashboard.nutrition_today;
+  const meals = APP.dashboard.meals_today || [];
+  if (!nut) return;
+
+  const bonusEl = document.getElementById('nut-bonus-badge');
+  if (bonusEl) {
+    bonusEl.textContent = nut.exercise_bonus_cal > 0
+      ? `Bonus Olahraga +${nut.exercise_bonus_cal} kkal`
+      : 'Hari Rest · Tanpa Bonus';
+  }
+
+  const vBox = document.getElementById('nut-verdict-box');
+  if (vBox) {
+    vBox.className = `verdict-banner v-${nut.verdict_code || 'empty'}`;
+    document.getElementById('nut-verdict-title').textContent = nut.verdict_title;
+    document.getElementById('nut-verdict-note').textContent = nut.verdict_note;
+  }
+
+  const calPct = Math.min(100, Math.round((nut.total_cal / Math.max(1, nut.deficit_target)) * 100));
+  const protPct = Math.min(100, Math.round((nut.total_protein / Math.max(1, nut.protein_target)) * 100));
+  document.getElementById('nut-cal-text').textContent = `${nut.total_cal.toLocaleString('id-ID')} / ${nut.deficit_target.toLocaleString('id-ID')} kkal`;
+  document.getElementById('nut-cal-sub').textContent = `Batas impas: ${nut.maintenance_target.toLocaleString('id-ID')} kkal`;
+  const calBar = document.getElementById('nut-cal-bar');
+  calBar.style.width = `${calPct}%`;
+  calBar.style.background = nut.total_cal > nut.maintenance_target ? 'var(--coral)' : (nut.total_cal > nut.deficit_target ? 'var(--amber)' : 'linear-gradient(90deg, var(--navy-mid), var(--mint))');
+
+  document.getElementById('nut-prot-text').textContent = `${Math.round(nut.total_protein)} / ${nut.protein_target} g`;
+  document.getElementById('nut-prot-bar').style.width = `${protPct}%`;
+
+  const chipsEl = document.getElementById('meal-preset-chips');
+  if (chipsEl && !chipsEl.dataset.ready) {
+    chipsEl.dataset.ready = '1';
+    chipsEl.innerHTML = MEAL_PRESETS.map((m, idx) => `
+      <button type="button" class="meal-chip" data-preset-idx="${idx}">
+        + ${m.name} <span>${m.cal} kkal · ${m.prot}g</span>
+      </button>
+    `).join('');
+    chipsEl.querySelectorAll('button').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const m = MEAL_PRESETS[Number(btn.dataset.presetIdx)];
+        await addMealEntry(m.name, m.cal, m.prot);
+      });
+    });
+  }
+
+  document.getElementById('meal-count-badge').textContent = `${meals.length} item`;
+  const listEl = document.getElementById('meals-today-list');
+  if (!meals.length) {
+    listEl.innerHTML = `<div class="muted" style="font-size:12.5px;">Belum ada makanan dicatat hari ini — tap chip di atas atau ketik di form.</div>`;
+  } else {
+    listEl.innerHTML = meals.map((m) => `
+      <div class="meal-log-row">
+        <div style="min-width:0;">
+          <strong style="color:var(--text-strong);">${m.meal_name}</strong>
+          <span class="muted" style="margin-left:8px;font-size:11.5px;">${m.calories} kkal &middot; ${m.protein_g}g protein</span>
+        </div>
+        <button type="button" class="btn btn-sm btn-ghost" style="padding:4px 8px;" onclick="deleteMealEntry(${m.id})" title="Hapus">&times;</button>
+      </div>
+    `).join('');
+  }
+}
+
+async function addMealEntry(meal_name, calories, protein_g) {
+  try {
+    await api('/api/meals', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        log_date: APP.dashboard?.today,
+        meal_name,
+        calories,
+        protein_g,
+      }),
+    });
+    toast(`${meal_name} dicatat (+${calories} kkal).`);
+    await loadDashboard();
+  } catch (err) {
+    toast(err.message);
+  }
+}
+
+async function deleteMealEntry(id) {
+  await api(`/api/meals/${id}`, { method: 'DELETE' });
+  toast('Catatan makan dihapus.');
+  await loadDashboard();
+}
+window.deleteMealEntry = deleteMealEntry;
+
+document.getElementById('meal-name-in')?.addEventListener('input', (e) => {
+  const q = e.target.value.trim().toLowerCase();
+  if (q.length < 3) return;
+  const hit = INDO_FOOD_DB.find(([kw]) => q.includes(kw));
+  if (hit) {
+    document.getElementById('meal-cal-in').value = hit[1];
+    document.getElementById('meal-prot-in').value = hit[2];
+  }
+});
+
+document.getElementById('meal-custom-form')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const name = document.getElementById('meal-name-in').value.trim();
+  const cal = parseInt(document.getElementById('meal-cal-in').value || '0', 10);
+  const prot = parseFloat(document.getElementById('meal-prot-in').value || '0');
+  if (!name) return;
+  await addMealEntry(name, cal, prot);
+  document.getElementById('meal-name-in').value = '';
+  document.getElementById('meal-cal-in').value = '';
+  document.getElementById('meal-prot-in').value = '';
+});
+
 // ==================== TAB 4: BODY, SLEEP & HABIT ====================
 function renderBodyTab() {
+  renderNutritionSection();
   const logs = APP.dashboard.daily_logs || [];
   const today = APP.dashboard.today;
   document.getElementById('dl-date').value = today;
@@ -1258,9 +1839,10 @@ function drawRouteMap(canvasId, points, eleSeries, mode3D = true) {
       return [cx + px * scale, cy - py * scale];
     };
 
-    // Draw 3D perspective glass floor grid
+    // Draw 3D perspective glass floor grid (adaptive Light/Dark)
+    const dark = isDarkTheme();
     ctx.save();
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.11)';
+    ctx.strokeStyle = dark ? 'rgba(148, 184, 240, 0.14)' : 'rgba(20, 43, 82, 0.10)';
     ctx.lineWidth = 1;
     const gMin = -0.68, gMax = 0.68, gSteps = 6;
     for (let i = 0; i <= gSteps; i++) {
@@ -1282,13 +1864,13 @@ function drawRouteMap(canvasId, points, eleSeries, mode3D = true) {
     // Ground shadow cast directly below elevated route
     ctx.beginPath();
     floorPts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)';
+    ctx.strokeStyle = dark ? 'rgba(0, 0, 0, 0.55)' : 'rgba(16, 38, 76, 0.18)';
     ctx.lineWidth = 5;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.stroke();
 
-    // Translucent 3D elevation glass wall curtain between floor and elevated track
+    // Translucent 3D elevation glass wall curtain
     for (let i = 1; i < elevPts.length; i++) {
       const [x0, y0] = elevPts[i - 1], [x1, y1] = elevPts[i];
       const [fx0, fy0] = floorPts[i - 1], [fx1, fy1] = floorPts[i];
@@ -1296,19 +1878,19 @@ function drawRouteMap(canvasId, points, eleSeries, mode3D = true) {
       ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
       ctx.lineTo(fx1, fy1); ctx.lineTo(fx0, fy0);
       ctx.closePath();
-      ctx.fillStyle = 'rgba(52, 245, 165, 0.11)';
+      ctx.fillStyle = dark ? 'rgba(96, 165, 250, 0.16)' : 'rgba(32, 69, 128, 0.14)';
       ctx.fill();
     }
 
-    // Outer luminous glow ribbon
+    // Luminous sapphire-mint route ribbon
     const grad = ctx.createLinearGradient(0, padTop, w, h);
-    grad.addColorStop(0, '#38bdf8');
-    grad.addColorStop(0.55, '#34f5a5');
-    grad.addColorStop(1, '#fbbf24');
+    grad.addColorStop(0, dark ? '#60a5fa' : '#142b52');
+    grad.addColorStop(0.55, dark ? '#34d399' : '#2563eb');
+    grad.addColorStop(1, dark ? '#fbbf24' : '#059669');
 
     ctx.beginPath();
     elevPts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
-    ctx.strokeStyle = 'rgba(52, 245, 165, 0.25)';
+    ctx.strokeStyle = dark ? 'rgba(96, 165, 250, 0.28)' : 'rgba(37, 99, 235, 0.22)';
     ctx.lineWidth = 8;
     ctx.stroke();
 
@@ -1318,7 +1900,7 @@ function drawRouteMap(canvasId, points, eleSeries, mode3D = true) {
     ctx.lineWidth = 2.8;
     ctx.stroke();
 
-    // 3D Start & Finish beacons with vertical stems
+    // 3D Start & Finish beacons
     const drawPin = (fPt, ePt, col, lbl) => {
       ctx.strokeStyle = col;
       ctx.lineWidth = 1.4;
@@ -1327,17 +1909,18 @@ function drawRouteMap(canvasId, points, eleSeries, mode3D = true) {
       ctx.beginPath(); ctx.arc(ePt[0], ePt[1], 5, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#ffffff';
       ctx.beginPath(); ctx.arc(ePt[0] - 1.2, ePt[1] - 1.2, 1.6, 0, Math.PI * 2); ctx.fill();
-      ctx.font = '600 10px -apple-system, sans-serif';
-      ctx.fillStyle = 'rgba(245,247,251,0.85)';
+      ctx.font = '600 10.5px -apple-system, sans-serif';
+      ctx.fillStyle = dark ? 'rgba(240,246,255,0.88)' : '#0f1f38';
       ctx.textAlign = 'left';
       ctx.fillText(lbl, ePt[0] + 8, ePt[1] + 3);
     };
-    drawPin(floorPts[0], elevPts[0], '#34f5a5', 'Start');
-    drawPin(floorPts[floorPts.length - 1], elevPts[elevPts.length - 1], '#ff5e3a', 'Finish');
+    drawPin(floorPts[0], elevPts[0], '#059669', 'Start');
+    drawPin(floorPts[floorPts.length - 1], elevPts[elevPts.length - 1], '#fc4c02', 'Finish');
     return;
   }
 
-  // Clean 2D Top-Down Mode
+  // Clean 2D Top-Down Mode (adaptive Light/Dark)
+  const dark2d = isDarkTheme();
   const pad = 22;
   const scale = Math.min((w - 2 * pad) / spanX, (h - 2 * pad) / spanY);
   const ox = (w - spanX * scale) / 2;
@@ -1347,14 +1930,14 @@ function drawRouteMap(canvasId, points, eleSeries, mode3D = true) {
     h - (oy + (p[0] - minLat) * scale),
   ]);
 
-  ctx.strokeStyle = 'rgba(148,163,184,0.08)';
+  ctx.strokeStyle = dark2d ? 'rgba(148,184,240,0.10)' : 'rgba(20,43,82,0.08)';
   ctx.lineWidth = 1;
   for (let gx = 36; gx < w; gx += 36) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke(); }
   for (let gy = 36; gy < h; gy += 36) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke(); }
 
   ctx.beginPath();
   xy.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
-  ctx.strokeStyle = 'rgba(52,245,165,0.24)';
+  ctx.strokeStyle = dark2d ? 'rgba(96,165,250,0.28)' : 'rgba(37,99,235,0.20)';
   ctx.lineWidth = 8;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -1362,20 +1945,24 @@ function drawRouteMap(canvasId, points, eleSeries, mode3D = true) {
 
   ctx.beginPath();
   xy.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
-  ctx.strokeStyle = '#34f5a5';
+  ctx.strokeStyle = dark2d ? '#60a5fa' : '#142b52';
   ctx.lineWidth = 2.8;
   ctx.stroke();
 
-  ctx.fillStyle = '#34f5a5'; ctx.beginPath(); ctx.arc(xy[0][0], xy[0][1], 5, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#ff5e3a'; ctx.beginPath(); ctx.arc(xy[xy.length - 1][0], xy[xy.length - 1][1], 5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#059669'; ctx.beginPath(); ctx.arc(xy[0][0], xy[0][1], 5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fc4c02'; ctx.beginPath(); ctx.arc(xy[xy.length - 1][0], xy[xy.length - 1][1], 5, 0, Math.PI * 2); ctx.fill();
 }
 
 function drawLineChart(canvasId, series, opts = {}) {
   const s = setupCanvas(canvasId);
   if (!s) return;
   const { ctx, w, h } = s;
+  const dark = isDarkTheme();
+  const labelColor = dark ? 'rgba(195,215,245,0.68)' : 'rgba(22,41,70,0.62)';
+  const gridColor = dark ? 'rgba(164,200,255,0.10)' : 'rgba(20,43,82,0.09)';
+
   if (!series || !series.length) {
-    ctx.fillStyle = 'rgba(203,213,225,0.45)';
+    ctx.fillStyle = labelColor;
     ctx.font = '12px -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(opts.emptyText || 'Belum ada data', w / 2, h / 2);
@@ -1395,12 +1982,12 @@ function drawLineChart(canvasId, series, opts = {}) {
   const yAt = (v) => padT + plotH - ((v - minV) / range) * plotH;
 
   ctx.font = '11px -apple-system, sans-serif';
-  ctx.fillStyle = 'rgba(203,213,225,0.55)';
+  ctx.fillStyle = labelColor;
   ctx.textAlign = 'right';
   for (let g = 0; g <= 2; g++) {
     const v = minV + (range * g) / 2;
     const y = yAt(v);
-    ctx.strokeStyle = 'rgba(255,255,255,0.07)';
+    ctx.strokeStyle = gridColor;
     ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
     ctx.fillText(opts.fmtY ? opts.fmtY(v) : Math.round(v), padL - 7, y + 4);
   }
@@ -1409,20 +1996,20 @@ function drawLineChart(canvasId, series, opts = {}) {
     const ry = yAt(opts.refLine);
     ctx.save();
     ctx.setLineDash([4, 4]);
-    ctx.strokeStyle = opts.refColor || '#34f5a5';
+    ctx.strokeStyle = opts.refColor || (dark ? '#34d399' : '#059669');
     ctx.lineWidth = 1.3;
     ctx.beginPath(); ctx.moveTo(padL, ry); ctx.lineTo(w - padR, ry); ctx.stroke();
-    ctx.fillStyle = opts.refColor || '#34f5a5';
+    ctx.fillStyle = opts.refColor || (dark ? '#34d399' : '#059669');
     ctx.textAlign = 'right';
     ctx.fillText(opts.refLabel || '', w - padR - 2, ry - 5);
     ctx.restore();
   }
 
-  const color = opts.color || '#38bdf8';
+  const color = opts.color || (dark ? '#60a5fa' : '#2563eb');
   if (series.length > 1) {
     const areaGrad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
-    areaGrad.addColorStop(0, opts.fillTop || 'rgba(56,189,248,0.28)');
-    areaGrad.addColorStop(1, 'rgba(56,189,248,0.0)');
+    areaGrad.addColorStop(0, opts.fillTop || (dark ? 'rgba(96,165,250,0.28)' : 'rgba(37,99,235,0.20)'));
+    areaGrad.addColorStop(1, 'rgba(37,99,235,0.0)');
 
     ctx.beginPath();
     series.forEach((p, i) => (i === 0 ? ctx.moveTo(xAt(i), yAt(p.v)) : ctx.lineTo(xAt(i), yAt(p.v))));
@@ -1450,7 +2037,7 @@ function drawLineChart(canvasId, series, opts = {}) {
     });
   }
 
-  ctx.fillStyle = 'rgba(203,213,225,0.52)';
+  ctx.fillStyle = labelColor;
   ctx.textAlign = 'left';
   ctx.fillText(series[0].label || '', padL, h - 6);
   if (series.length > 1) {
@@ -1461,6 +2048,16 @@ function drawLineChart(canvasId, series, opts = {}) {
 
 function redrawActiveCharts() {
   if (!APP.dashboard) return;
+  const dark = isDarkTheme();
+  const cMint = dark ? '#34d399' : '#059669';
+  const cMintFill = dark ? 'rgba(52,211,153,0.26)' : 'rgba(5,150,105,0.18)';
+  const cBlue = dark ? '#60a5fa' : '#1d4ed8';
+  const cBlueFill = dark ? 'rgba(96,165,250,0.28)' : 'rgba(29,78,216,0.18)';
+  const cCoral = dark ? '#fb7185' : '#e11d48';
+  const cCoralFill = dark ? 'rgba(251,113,133,0.26)' : 'rgba(225,29,72,0.16)';
+  const cAmber = dark ? '#fbbf24' : '#d97706';
+  const cRefMuted = dark ? 'rgba(195,215,245,0.52)' : 'rgba(20,43,82,0.42)';
+
   const logsAsc = [...(APP.dashboard.daily_logs || [])].reverse();
   const weightSeries = logsAsc.filter((l) => l.weight_kg != null).map((l) => ({ label: l.log_date.slice(5), v: l.weight_kg }));
   const sleepSeries = logsAsc.filter((l) => l.sleep_minutes != null).map((l) => ({ label: l.log_date.slice(5), v: +(l.sleep_minutes / 60).toFixed(2) }));
@@ -1470,28 +2067,28 @@ function redrawActiveCharts() {
       drawRouteMap('ov-route-canvas', APP.dashboard.featured_run.route_points, APP.dashboard.featured_run.ele_series, true);
     }
     drawLineChart('ov-weight-chart', weightSeries, {
-      color: '#34f5a5', fillTop: 'rgba(52,245,165,0.26)',
-      refLine: APP.user.target_weight_kg, refLabel: `Target ${APP.user.target_weight_kg} kg`,
-      fmtY: (v) => v.toFixed(1), emptyText: 'Catat BB harian di tab Tubuh',
+      color: cBlue, fillTop: cBlueFill,
+      refLine: APP.user.target_weight_kg, refColor: cMint, refLabel: `Target ${APP.user.target_weight_kg} kg`,
+      fmtY: (v) => v.toFixed(1), emptyText: 'Catat BB harian di tab Nutrisi',
     });
   } else if (APP.activeTab === 'runs' && APP.selectedRunDetail) {
     const r = APP.selectedRunDetail;
     drawRouteMap('detail-route-canvas', r.route_points, r.ele_series, APP.routeMode3D);
     drawLineChart('detail-hr-canvas', (r.hr_series || []).map((p) => ({ label: `${p.d} km`, v: p.v })), {
-      color: '#ff5e3a', fillTop: 'rgba(255,94,58,0.28)', refLine: 155, refColor: '#fbbf24', refLabel: '155 bpm',
+      color: cCoral, fillTop: cCoralFill, refLine: 155, refColor: cAmber, refLabel: '155 bpm',
     });
     drawLineChart('detail-cad-canvas', (r.cad_series || []).map((p) => ({ label: `${p.d} km`, v: p.v })), {
-      color: '#38bdf8', fillTop: 'rgba(56,189,248,0.28)', refLine: 140, refColor: 'rgba(203,213,225,0.45)', refLabel: '140 spm',
+      color: cBlue, fillTop: cBlueFill, refLine: 140, refColor: cRefMuted, refLabel: '140 spm',
     });
   } else if (APP.activeTab === 'body') {
     drawLineChart('body-weight-chart', weightSeries, {
-      color: '#34f5a5', fillTop: 'rgba(52,245,165,0.26)',
-      refLine: APP.user.target_weight_kg, refLabel: `Target ${APP.user.target_weight_kg} kg`,
+      color: cBlue, fillTop: cBlueFill,
+      refLine: APP.user.target_weight_kg, refColor: cMint, refLabel: `Target ${APP.user.target_weight_kg} kg`,
       fmtY: (v) => v.toFixed(1),
     });
     drawLineChart('body-sleep-chart', sleepSeries, {
-      color: '#38bdf8', fillTop: 'rgba(56,189,248,0.28)',
-      refLine: 7, refColor: '#34f5a5', refLabel: 'Target 7 jam',
+      color: cBlue, fillTop: cBlueFill,
+      refLine: 7, refColor: cMint, refLabel: 'Target 7 jam',
       fmtY: (v) => v.toFixed(1) + 'j', emptyText: 'Catat durasi tidur dari Aolon',
     });
   }

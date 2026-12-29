@@ -533,11 +533,198 @@ def api_dashboard():
     latest_weight = next((l["weight_kg"] for l in daily_logs if l["weight_kg"] is not None), 75.0)
     latest_sleep = next((l["sleep_minutes"] for l in daily_logs if l["sleep_minutes"] is not None), None)
     latest_vo2 = next((l["vo2max"] for l in daily_logs if l["vo2max"] is not None), None)
-    today_str = datetime.now(WIB).strftime("%Y-%m-%d")
+    today_dt = datetime.now(WIB).date()
+    today_str = today_dt.strftime("%Y-%m-%d")
     today_log = next((l for l in daily_logs if l["log_date"] == today_str), None)
     latest_cigs = today_log["cigarettes"] if (today_log and today_log["cigarettes"] is not None) else (
         next((l["cigarettes"] for l in daily_logs if l["cigarettes"] is not None), None)
     )
+
+    # Meals (last 14 days + today's live coach assessment)
+    meal_rows = db.execute(
+        "SELECT * FROM meal_logs WHERE user_id = ? ORDER BY log_date DESC, id DESC LIMIT 120", (uid,)
+    ).fetchall()
+    meals_all = [dict(r) for r in meal_rows]
+    meals_today = [m for m in meals_all if m["log_date"] == today_str]
+
+    # Non-GPS activities (optional: Futsal, Jalan Cepat, Sepeda, etc.)
+    act_rows = db.execute(
+        "SELECT * FROM activity_logs WHERE user_id = ? ORDER BY log_date DESC, id DESC LIMIT 60", (uid,)
+    ).fetchall()
+    activities = [dict(r) for r in act_rows]
+
+    # Dynamic daily calorie & protein budget + real-time verdict
+    w_ref = float(latest_weight or 75.0)
+    h_ref = float(u.get("height_cm") or 170.0)
+    # Practical Mifflin-St Jeor baseline for active adult male (~1.38 lightly active base)
+    base_maint = int(round((10.0 * w_ref + 6.25 * h_ref - 5.0 * 23 + 5.0) * 1.38))
+    today_run_cal = sum(int(r.get("calories") or 0) for r in runs if r["run_date"] == today_str)
+    today_act_cal = sum(int(a.get("calories") or 0) for a in activities if a["log_date"] == today_str)
+    exercise_bonus_cal = today_run_cal + today_act_cal
+    maintenance_target = base_maint + exercise_bonus_cal
+    deficit_target = max(1500, maintenance_target - 450)
+    protein_target = int(round(max(100, min(145, w_ref * 1.55))))
+
+    total_cal_today = sum(int(m["calories"] or 0) for m in meals_today)
+    total_prot_today = round(sum(float(m["protein_g"] or 0) for m in meals_today), 1)
+    rem_deficit = deficit_target - total_cal_today
+
+    if total_cal_today == 0:
+        v_code = "empty"
+        v_title = "Belum ada catatan makan"
+        v_note = f"Target turun BB hari ini {deficit_target} kkal & minimal {protein_target}g protein."
+    elif total_cal_today <= deficit_target:
+        if total_prot_today >= protein_target * 0.75:
+            v_code = "good"
+            v_title = "On-Track Defisit · Protein Bagus"
+            v_note = f"Sisa {rem_deficit} kkal menuju target defisit. Protein sudah mantap!"
+        elif total_cal_today >= deficit_target * 0.65:
+            v_code = "warn"
+            v_title = "Defisit Aman · Tambah Protein"
+            v_note = f"Kalori aman (sisa {rem_deficit} kkal), tapi protein baru {int(round(total_prot_today))}g — tambah ayam, telur, ikan, atau tempe."
+        else:
+            v_code = "good"
+            v_title = "On-Track Defisit"
+            v_note = f"Masih ada ruang {rem_deficit} kkal & {max(0, int(round(protein_target - total_prot_today)))}g protein hari ini."
+    elif total_cal_today <= maintenance_target:
+        v_code = "warn"
+        v_title = "Impas (Maintenance)"
+        v_note = "Berat badan tetap aman (tidak naik lemak). Hindari nasi tambahan & minuman manis."
+    else:
+        over = total_cal_today - maintenance_target
+        v_code = "high"
+        v_title = f"Surplus +{over} kkal"
+        v_note = "Santai — cukup kurangi porsi nasi setengah & perbanyak air putih / gerak besok."
+
+    nutrition_today = {
+        "log_date": today_str,
+        "total_cal": total_cal_today,
+        "total_protein": total_prot_today,
+        "exercise_bonus_cal": exercise_bonus_cal,
+        "deficit_target": deficit_target,
+        "maintenance_target": maintenance_target,
+        "protein_target": protein_target,
+        "remaining_deficit": rem_deficit,
+        "verdict_code": v_code,
+        "verdict_title": v_title,
+        "verdict_note": v_note,
+    }
+
+    # Build 84-day (12-week) Consistency Heatmap & 4-day Recovery Radar
+    day_events = {}
+    for r in runs:
+        d = r["run_date"]
+        load = 2.0 if r["distance_km"] >= 4.5 else 1.4
+        day_events.setdefault(d, []).append({
+            "kind": "run",
+            "label": f"Lari {r['distance_km']:.2f} km",
+            "load": load,
+            "leg_load": load,
+        })
+    for a in activities:
+        d = a["log_date"]
+        imap = {"Ringan": 0.8, "Sedang": 1.3, "Tinggi": 2.0}
+        load = imap.get(a["intensity"], 1.3)
+        leg_factor = 1.0 if a["activity_type"] in ("Futsal", "Sepak Bola", "Badminton", "Jalan Cepat", "Bersepeda") else 0.4
+        day_events.setdefault(d, []).append({
+            "kind": "activity",
+            "label": f"{a['activity_type']} {a['duration_min']} mnt",
+            "load": load,
+            "leg_load": load * leg_factor,
+        })
+    for w in workouts:
+        done_sets = sum(1 for v in (w.get("completed_sets") or {}).values() if v)
+        if done_sets >= 3:
+            d = w["log_date"]
+            leg_l = 1.2 if w["session_key"] in ("strength_b", "strength_c") else 0.3
+            s_lbl = {"strength_a": "Latihan Upper", "strength_b": "Latihan Lower", "strength_c": "Full Body"}.get(w["session_key"], "Latihan Rumah")
+            day_events.setdefault(d, []).append({
+                "kind": "workout",
+                "label": f"{s_lbl} ({done_sets} set)",
+                "load": 1.2,
+                "leg_load": leg_l,
+            })
+
+    heatmap = []
+    for offset in range(83, -1, -1):
+        dt_i = today_dt - timedelta(days=offset)
+        ds = dt_i.strftime("%Y-%m-%d")
+        evs = day_events.get(ds, [])
+        tot_load = sum(e["load"] for e in evs)
+        level = 0 if tot_load == 0 else (1 if tot_load < 1.35 else (2 if tot_load < 2.1 else 3))
+        heatmap.append({
+            "date": ds,
+            "level": level,
+            "items": [e["label"] for e in evs],
+        })
+
+    # Active days in last 7 days & current consecutive active streak (allowing today not logged yet)
+    active_days_7d = sum(1 for c in heatmap[-7:] if c["level"] > 0)
+    streak_days = 0
+    for idx_off in range(0, 60):
+        ds = (today_dt - timedelta(days=idx_off)).strftime("%Y-%m-%d")
+        if ds in day_events:
+            streak_days += 1
+        elif idx_off == 0:
+            continue
+        else:
+            break
+
+    # 4-day leg recovery load
+    leg_load_4d = 0.0
+    active_leg_days_4d = 0
+    for off in range(0, 4):
+        ds = (today_dt - timedelta(days=off)).strftime("%Y-%m-%d")
+        ll = sum(e["leg_load"] for e in day_events.get(ds, []))
+        if ll >= 0.8:
+            active_leg_days_4d += 1
+        leg_load_4d += ll
+
+    if leg_load_4d >= 4.2 or active_leg_days_4d >= 3:
+        rec_status = "high"
+        rec_label = "Kaki Berat · Jadwalkan Rest"
+        rec_note = f"{active_leg_days_4d} hari kerja kaki dalam 4 hari terakhir. Prioritaskan stretching 5 menit & istirahat lari besok."
+    elif leg_load_4d >= 1.6:
+        rec_status = "moderate"
+        rec_label = "Moderat · Easy / Upper"
+        rec_note = "Kaki masih hangat — cocok untuk easy run santai, stretching, atau latihan upper body."
+    else:
+        rec_status = "fresh"
+        rec_label = "Kaki Segar · Siap Gas"
+        rec_note = "Pemulihan optimal! Aman untuk target lari 5K, tempo, atau latihan penuh."
+
+    recovery = {
+        "status": rec_status,
+        "label": rec_label,
+        "note": rec_note,
+        "streak_days": streak_days,
+        "active_days_7d": active_days_7d,
+        "leg_load_4d": round(leg_load_4d, 1),
+    }
+
+    # Unified timeline (latest 8 entries across runs + activities + workouts)
+    timeline = []
+    for r in runs[:8]:
+        pm, ps = divmod(int(r["avg_pace_s"] or 0), 60)
+        timeline.append({
+            "date": r["run_date"],
+            "kind": "run",
+            "id": r["id"],
+            "title": r["title"],
+            "meta": f"{r['distance_km']:.2f} km · {pm}:{ps:02d}/km" + (f" · HR {r['avg_hr']}" if r["avg_hr"] else ""),
+            "calories": r["calories"],
+        })
+    for a in activities[:8]:
+        timeline.append({
+            "date": a["log_date"],
+            "kind": "activity",
+            "id": a["id"],
+            "title": f"{a['activity_type']} ({a['intensity']})",
+            "meta": f"{a['duration_min']} menit" + (f" · {a['notes']}" if a["notes"] else ""),
+            "calories": a["calories"],
+        })
+    timeline.sort(key=lambda x: x["date"], reverse=True)
+    timeline = timeline[:8]
 
     featured_run = serialize_run_detail(run_rows[0]) if run_rows else None
 
@@ -560,6 +747,12 @@ def api_dashboard():
         "featured_run": featured_run,
         "daily_logs": daily_logs,
         "workouts": workouts,
+        "meals_today": meals_today,
+        "nutrition_today": nutrition_today,
+        "activities": activities,
+        "heatmap": heatmap,
+        "recovery": recovery,
+        "timeline": timeline,
     })
 
 
@@ -973,6 +1166,103 @@ def api_save_workout():
     return jsonify({"ok": True})
 
 
+@app.route("/api/meals", methods=["POST"])
+@login_required
+def api_add_meal():
+    uid = session["user_id"]
+    d = request.get_json(silent=True) or {}
+    log_date = (d.get("log_date") or datetime.now(WIB).strftime("%Y-%m-%d")).strip()
+    meal_name = (d.get("meal_name") or "").strip()
+    if not meal_name:
+        return jsonify({"error": "Nama makanan wajib diisi."}), 400
+    calories = max(0, int(round(float(d.get("calories") or 0))))
+    protein_g = max(0.0, round(float(d.get("protein_g") or 0), 1))
+    portion = max(0.25, round(float(d.get("portion") or 1.0), 2))
+    now_iso = datetime.now(WIB).isoformat()
+
+    db = get_db()
+    new_id = db.insert_returning_id(
+        """
+        INSERT INTO meal_logs (user_id, log_date, meal_name, calories, protein_g, portion, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        """,
+        (uid, log_date, meal_name, calories, protein_g, portion, now_iso),
+    )
+
+    # Auto-tick daily protein_ok once daily protein reaches >= 100g
+    tot_p_row = db.execute(
+        "SELECT COALESCE(SUM(protein_g), 0) AS sp FROM meal_logs WHERE user_id = ? AND log_date = ?",
+        (uid, log_date),
+    ).fetchone()
+    if tot_p_row and float(tot_p_row["sp"]) >= 100.0:
+        existing = db.execute(
+            "SELECT id FROM daily_logs WHERE user_id = ? AND log_date = ?", (uid, log_date)
+        ).fetchone()
+        if existing:
+            db.execute(
+                "UPDATE daily_logs SET protein_ok = 1, updated_at = ? WHERE id = ?", (now_iso, existing["id"])
+            )
+        else:
+            db.execute(
+                "INSERT INTO daily_logs (user_id, log_date, protein_ok, updated_at) VALUES (?, ?, 1, ?)",
+                (uid, log_date, now_iso),
+            )
+    db.commit()
+    return jsonify({"ok": True, "id": new_id})
+
+
+@app.route("/api/meals/<int:meal_id>", methods=["DELETE"])
+@login_required
+def api_delete_meal(meal_id):
+    uid = session["user_id"]
+    db = get_db()
+    db.execute("DELETE FROM meal_logs WHERE id = ? AND user_id = ?", (meal_id, uid))
+    db.commit()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/activities", methods=["POST"])
+@login_required
+def api_add_activity():
+    uid = session["user_id"]
+    d = request.get_json(silent=True) or {}
+    log_date = (d.get("log_date") or datetime.now(WIB).strftime("%Y-%m-%d")).strip()
+    activity_type = (d.get("activity_type") or "Futsal").strip()
+    duration_min = max(5, min(360, int(d.get("duration_min") or 45)))
+    intensity = (d.get("intensity") or "Sedang").strip()
+    if intensity not in ("Ringan", "Sedang", "Tinggi"):
+        intensity = "Sedang"
+    notes = (d.get("notes") or "").strip()
+
+    # Estimate calories if not provided (kcal/min based on ~75kg adult)
+    cal_per_min = {"Ringan": 5.0, "Sedang": 7.5, "Tinggi": 10.0}.get(intensity, 7.5)
+    if activity_type == "Jalan Cepat":
+        cal_per_min *= 0.72
+    calories = int(d.get("calories") or round(duration_min * cal_per_min))
+    now_iso = datetime.now(WIB).isoformat()
+
+    db = get_db()
+    new_id = db.insert_returning_id(
+        """
+        INSERT INTO activity_logs (user_id, log_date, activity_type, duration_min, intensity, calories, notes, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (uid, log_date, activity_type, duration_min, intensity, calories, notes, now_iso),
+    )
+    db.commit()
+    return jsonify({"ok": True, "id": new_id, "calories": calories})
+
+
+@app.route("/api/activities/<int:act_id>", methods=["DELETE"])
+@login_required
+def api_delete_activity(act_id):
+    uid = session["user_id"]
+    db = get_db()
+    db.execute("DELETE FROM activity_logs WHERE id = ? AND user_id = ?", (act_id, uid))
+    db.commit()
+    return jsonify({"ok": True})
+
+
 @app.route("/api/export-backup")
 @login_required
 def api_export_backup():
@@ -983,6 +1273,8 @@ def api_export_backup():
         "runs": [serialize_run_summary(r) for r in db.execute("SELECT * FROM runs WHERE user_id = ? ORDER BY run_date DESC", (uid,)).fetchall()],
         "daily_logs": [dict(r) for r in db.execute("SELECT * FROM daily_logs WHERE user_id = ? ORDER BY log_date DESC", (uid,)).fetchall()],
         "workouts": [dict(r) for r in db.execute("SELECT * FROM workout_logs WHERE user_id = ? ORDER BY log_date DESC", (uid,)).fetchall()],
+        "meals": [dict(r) for r in db.execute("SELECT * FROM meal_logs WHERE user_id = ? ORDER BY log_date DESC", (uid,)).fetchall()],
+        "activities": [dict(r) for r in db.execute("SELECT * FROM activity_logs WHERE user_id = ? ORDER BY log_date DESC", (uid,)).fetchall()],
     }
     return Response(
         json.dumps(payload, indent=2, ensure_ascii=False),

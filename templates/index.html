@@ -5,32 +5,41 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Khaiz Fit" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="theme-color" content="#04060B" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="theme-color" content="#E8F0FA" />
   <link rel="apple-touch-icon" sizes="180x180" href="/static/icons/apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon-32.png" />
   <link rel="shortcut icon" href="/static/icons/favicon.ico" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="manifest" href="/static/manifest.json" />
-  <link rel="stylesheet" href="/static/styles.css?v=8" />
+  <link rel="stylesheet" href="/static/styles.css?v=14" />
   <title>Khaiz Fit — Personal Performance Studio</title>
+  <script>
+    (function() {
+      var saved = localStorage.getItem('khaizfit_theme');
+      if (saved === 'dark') {
+        document.documentElement.setAttribute('data-theme', 'dark');
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.setAttribute('content', '#070D19');
+      }
+    })();
+  </script>
 </head>
 <body>
-  <!-- Studio Ambient Lighting Backdrop -->
+  <!-- Refractive Liquid Glass Ambient Backdrop -->
   <div class="ambient-scene" aria-hidden="true">
     <div class="ambient-orb orb-1"></div>
     <div class="ambient-orb orb-2"></div>
     <div class="ambient-orb orb-3"></div>
-    <div class="ambient-grid"></div>
   </div>
 
   <!-- ==================== AUTH SCREEN ==================== -->
   <div id="auth-screen" class="auth-screen hidden">
-    <div class="glass glass-3d auth-card">
+    <div class="glass auth-card">
       <div class="brand-mark">
-        <div class="brand-cube" style="padding:0;overflow:hidden;">
+        <div class="brand-cube">
           <img src="/static/icons/icon-64.png" alt="Khaiz Fit" style="width:100%;height:100%;object-fit:cover;display:block;" />
         </div>
         <div>
@@ -40,7 +49,7 @@
       </div>
 
       <p class="muted" style="margin:14px 0 0;font-size:13px;">
-        Ruang pribadi data Aolon GPX, progres body recomposition, dan tracker latihan rumah.
+        Ruang pribadi data Aolon GPX, tracker nutrisi &amp; kalori, latihan rumah, dan pemulihan harian.
       </p>
 
       <div class="segmented">
@@ -67,17 +76,17 @@
 
       <div class="glass-well" style="margin-top:18px;padding:11px 14px;font-size:12px;">
         <div class="micro-label" style="margin-bottom:4px;">Akun Pribadi Awal</div>
-        <div class="soft">Username <strong style="color:var(--text);">khaiz</strong> &nbsp;&middot;&nbsp; Password <strong style="color:var(--text);">lari10k</strong></div>
+        <div class="soft">Username <strong style="color:var(--text-strong);">khaiz</strong> &nbsp;&middot;&nbsp; Password <strong style="color:var(--text-strong);">lari10k</strong></div>
       </div>
     </div>
   </div>
 
   <!-- ==================== MAIN APP SHELL ==================== -->
   <div id="app-shell" class="app-shell hidden">
-    <!-- Floating Liquid Glass Sidebar (Desktop) -->
+    <!-- Frosted Liquid Glass Sidebar (Desktop) -->
     <aside class="glass sidebar">
       <div class="brand-mark">
-        <div class="brand-cube" style="padding:0;overflow:hidden;">
+        <div class="brand-cube">
           <img src="/static/icons/icon-64.png" alt="Khaiz Fit" style="width:100%;height:100%;object-fit:cover;display:block;" />
         </div>
         <div>
@@ -89,33 +98,37 @@
       <div class="user-chip">
         <div id="user-initials" class="user-avatar">KF</div>
         <div style="min-width:0;">
-          <div id="sidebar-name" style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Khaiz Firdaus</div>
+          <div id="sidebar-name" style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text-strong);">Khaiz Firdaus</div>
           <div id="sidebar-handle" class="muted" style="font-size:11px;">@khaiz</div>
         </div>
       </div>
 
       <nav class="nav-list" aria-label="Navigasi utama">
         <button class="nav-btn active" data-tab="overview">
-          <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>
+          <svg class="icon-fill" viewBox="0 0 256 256"><path d="M224,120v96a8,8,0,0,1-8,8H160a8,8,0,0,1-8-8V164a4,4,0,0,0-4-4H108a4,4,0,0,0-4,4v52a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V120a16,16,0,0,1,4.69-11.31l80-80a16,16,0,0,1,22.62,0l80,80A16,16,0,0,1,224,120Z"/></svg>
           Beranda
         </button>
         <button class="nav-btn" data-tab="runs">
-          <svg class="icon" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/></svg>
+          <svg class="icon-fill" viewBox="0 0 256 256"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm53.83,76.85-64,64a8,8,0,0,1-11.31,0l-32-32a8,8,0,0,1,11.31-11.31L112,147.88l58.34-58.34a8,8,0,0,1,11.49,11.31Z" opacity="0"/><path d="M200,168a32.06,32.06,0,0,0-31,24H72a32,32,0,0,1,0-64h96a40,40,0,0,0,0-80H72a8,8,0,0,0,0,16h96a24,24,0,0,1,0,48H72a48,48,0,0,0,0,96h97a32,32,0,1,0,31-40Z"/></svg>
           Lari &amp; GPX
         </button>
         <button class="nav-btn" data-tab="workouts">
-          <svg class="icon" viewBox="0 0 24 24"><path d="M6.5 6.5h11"/><path d="M6.5 17.5h11"/><path d="M4 9v6"/><path d="M20 9v6"/><path d="M2 10.5v3"/><path d="M22 10.5v3"/><path d="M12 6.5v11"/></svg>
-          Latihan Rumah
+          <svg class="icon-fill" viewBox="0 0 256 256"><path d="M248,120h-8V88a16,16,0,0,0-16-16H208V64a16,16,0,0,0-16-16H168a16,16,0,0,0-16,16v56H104V64a16,16,0,0,0-16-16H64A16,16,0,0,0,48,64v8H32A16,16,0,0,0,16,88v32H8a8,8,0,0,0,0,16h8v32a16,16,0,0,0,16,16H48v8a16,16,0,0,0,16,16H88a16,16,0,0,0,16-16V136h48v56a16,16,0,0,0,16,16h24a16,16,0,0,0,16-16v-8h16a16,16,0,0,0,16-16V136h8a8,8,0,0,0,0-16Z"/></svg>
+          Latihan &amp; Stretch
         </button>
         <button class="nav-btn" data-tab="body">
-          <svg class="icon" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-          Tubuh &amp; Habit
+          <svg class="icon-fill" viewBox="0 0 256 256"><path d="M178,40c-20.65,0-38.73,8.88-50,23.89C116.73,48.88,98.65,40,78,40a62.07,62.07,0,0,0-62,62c0,70,103.79,126.66,108.21,129a8,8,0,0,0,7.58,0C136.21,228.66,240,172,240,102A62.07,62.07,0,0,0,178,40Z"/></svg>
+          Nutrisi &amp; Tubuh
         </button>
       </nav>
 
       <div class="sidebar-footer">
+        <button id="btn-theme-side" type="button" class="btn btn-sm btn-full">
+          <svg id="theme-ico-side" class="icon icon-sm" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <span id="theme-lbl-side">Mode Gelap</span>
+        </button>
         <button id="btn-settings-side" class="btn btn-sm btn-full">
-          <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           Pengaturan
         </button>
         <button id="btn-logout-side" class="btn btn-sm btn-ghost btn-full">
@@ -128,93 +141,164 @@
     <!-- Main Column -->
     <div class="main-wrap">
       <header class="glass topbar">
-        <div>
-          <div id="page-title" class="page-heading">Beranda</div>
-          <div id="page-sub" class="page-sub">Ringkasan performa lari &amp; komposisi tubuh</div>
+        <div class="topbar-left">
+          <div class="topbar-logo-mobile">
+            <img src="/static/icons/icon-64.png" alt="Khaiz Fit" style="width:100%;height:100%;object-fit:cover;display:block;" />
+          </div>
+          <div style="min-width:0;">
+            <div id="page-sub" class="page-sub">Selamat datang,</div>
+            <div id="page-title" class="page-heading">Khaiz Firdaus</div>
+          </div>
         </div>
         <div class="topbar-actions">
-          <label for="gpx-file-input" class="btn btn-primary btn-sm" style="cursor:pointer;">
-            <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-            Upload GPX
-          </label>
+          <button id="topbar-strava-pill" type="button" class="strava-pill" onclick="openSettings(true)" title="Status Koneksi Strava">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
+              <path d="M15.387 17.944l-2.089-4.116h-3.065L15.387 24l5.15-10.172h-3.066l-2.084 4.116z" fill="#FC4C02" opacity="0.55"/>
+              <path d="M10.233 0L3.463 13.828h4.09l2.68-5.324 2.68 5.324h4.09L10.233 0z" fill="#FC4C02"/>
+            </svg>
+            <span id="topbar-strava-text">Strava</span>
+            <span id="topbar-strava-dot" class="dot"></span>
+          </button>
+          <button id="btn-theme-top" type="button" class="btn btn-icon" title="Ganti Mode Terang / Gelap" aria-label="Ganti Tema">
+            <svg id="theme-ico-top" class="icon icon-sm" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </button>
           <button id="btn-settings-top" class="btn btn-icon" title="Pengaturan" aria-label="Pengaturan">
-            <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <svg class="icon icon-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           </button>
         </div>
       </header>
 
       <main class="content">
-        <!-- ==================== TAB 1: OVERVIEW ==================== -->
-        <section id="view-overview" class="stack">
-          <div class="grid-4" id="kpi-grid"></div>
-
+        <!-- ==================== TAB 1: BERANDA (REFERENCE LUXURY LAYOUT) ==================== -->
+        <section id="view-overview" class="stack view-animate">
           <div class="bento-asymm">
-            <div class="glass glass-3d card">
-              <div class="card-head">
-                <div class="card-title">
-                  <svg class="icon" viewBox="0 0 24 24"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
-                  Lari Terakhir &amp; Rute 3D
+            <!-- Left Column: Hero Sapphire Card + Ringkasan Hari Ini (3 Tiles) + Lari & Rute 3D -->
+            <div class="stack">
+              <!-- Signature Midnight Navy Glass Hero Card -->
+              <div id="overview-hero-card" class="hero-sapphire" onclick="switchTab('runs')"></div>
+
+              <!-- Ringkasan Hari Ini (3 Monochrome Frosted Tiles) -->
+              <div class="glass card">
+                <div class="card-head">
+                  <div class="card-title">Ringkasan Hari Ini</div>
+                  <span id="ov-verdict-badge" class="tag">Target Harian</span>
                 </div>
-                <button class="btn btn-sm" onclick="switchTab('runs')">Detail Analitik</button>
+                <div id="kpi-grid" class="overview-tiles-3"></div>
               </div>
-              <div id="overview-latest-run"></div>
+
+              <!-- Akses Cepat (4 Unified Monochrome Phosphor Duotone Glass Tiles) -->
+              <div class="glass card">
+                <div class="card-head" style="margin-bottom:10px;">
+                  <div class="card-title">Akses Cepat</div>
+                  <span class="muted" style="font-size:11.5px;">1-Tap Studio</span>
+                </div>
+                <div class="qa-grid">
+                  <label for="gpx-file-input" class="qa-item">
+                    <div class="qa-box">
+                      <svg width="22" height="22" viewBox="0 0 256 256" fill="currentColor">
+                        <circle cx="128" cy="128" r="64" opacity="0.18"/>
+                        <path d="M208,128a79.93,79.93,0,0,0-32.7-64.49l-6.11-36.73A16,16,0,0,0,153.4,13.6H102.6A16,16,0,0,0,86.81,26.78L80.7,63.51a80,80,0,0,0,0,129l6.11,36.73A16,16,0,0,0,102.6,242.4h50.8a16,16,0,0,0,15.79-13.18l6.11-36.73A79.93,79.93,0,0,0,208,128ZM102.6,29.6h50.8l3.73,22.39a79.55,79.55,0,0,0-58.26,0ZM153.4,226.4H102.6l-3.73-22.39a79.55,79.55,0,0,0,58.26,0ZM128,192a64,64,0,1,1,64-64A64.07,64.07,0,0,1,128,192Zm8-67.31V88a8,8,0,0,0-16,0v40a8,8,0,0,0,2.34,5.66l24,24a8,8,0,0,0,11.32-11.32Z"/>
+                      </svg>
+                    </div>
+                    <span class="qa-label">Upload GPX</span>
+                  </label>
+
+                  <button type="button" class="qa-item" onclick="goQuickMeal()">
+                    <div class="qa-box">
+                      <svg width="22" height="22" viewBox="0 0 256 256" fill="currentColor">
+                        <path opacity="0.18" d="M200,40V168H152C152,104,176,40,200,40Z"/>
+                        <path d="M72,88V40a8,8,0,0,1,16,0V88a8,8,0,0,1-16,0Zm37.88-49.33a8,8,0,0,0-9.21,6.55l-8,48A8,8,0,0,0,92.5,96a20,20,0,0,1-25,0,8,8,0,0,0-.17-2.78l-8-48a8,8,0,1,0-15.78,2.63l8,48A36.13,36.13,0,0,0,72,123.51V216a8,8,0,0,0,16,0V123.51a36.13,36.13,0,0,0,20.45-27.66l8-48A8,8,0,0,0,109.88,38.67ZM208,40V216a8,8,0,0,1-16,0V176H152a8,8,0,0,1-8-8c0-69.1,26.64-136,56-136A8,8,0,0,1,208,40Zm-16,120V56.45C174.16,74,162.38,113.5,160.35,160Z"/>
+                      </svg>
+                    </div>
+                    <span class="qa-label">Catat Makan</span>
+                  </button>
+
+                  <button type="button" class="qa-item" onclick="openStretchTab()">
+                    <div class="qa-box">
+                      <svg width="22" height="22" viewBox="0 0 256 256" fill="currentColor">
+                        <circle cx="128" cy="136" r="80" opacity="0.18"/>
+                        <path d="M128,40a96,96,0,1,0,96,96A96.11,96.11,0,0,0,128,40Zm0,176a80,80,0,1,1,80-80A80.09,80.09,0,0,1,128,216ZM173.66,90.34a8,8,0,0,1,0,11.32l-40,40a8,8,0,0,1-11.32-11.32l40-40A8,8,0,0,1,173.66,90.34ZM96,16a8,8,0,0,1,8-8h48a8,8,0,0,1,0,16H104A8,8,0,0,1,96,16Z"/>
+                      </svg>
+                    </div>
+                    <span class="qa-label">Stretching</span>
+                  </button>
+
+                  <button type="button" class="qa-item" onclick="openQuickIG()">
+                    <div class="qa-box">
+                      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="2.5" y="2.5" width="19" height="19" rx="5.5"/>
+                        <circle cx="12" cy="12" r="4.2"/>
+                        <circle cx="17.5" cy="6.5" r="1.1" fill="currentColor" stroke="none"/>
+                      </svg>
+                    </div>
+                    <span class="qa-label">IG Story</span>
+                  </button>
+                </div>
+              </div>
             </div>
 
+            <!-- Right Column: Heatmap Konsistensi & Recovery + Agenda & Rekor -->
             <div class="stack">
-              <div class="glass glass-3d card">
+              <div class="glass card">
                 <div class="card-head">
-                  <div class="card-title">
-                    <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                    Agenda Hari Ini
+                  <div class="card-title">Konsistensi 12 Minggu</div>
+                  <div style="display:flex;align-items:center;gap:6px;">
+                    <span id="streak-badge" class="tag tag-azure">0h streak</span>
+                    <button type="button" class="btn btn-sm" onclick="openActivityModal()">+ Non-GPS</button>
                   </div>
-                  <span id="today-badge" class="tag"></span>
                 </div>
-                <div id="today-plan"></div>
+                <div id="recovery-note-box" class="glass-well" style="padding:10px 13px;font-size:12px;margin-bottom:12px;"></div>
+                <div id="heatmap-grid" class="heatmap-wrap"></div>
+                <div id="heatmap-detail" class="muted" style="font-size:12px;margin-top:9px;min-height:18px;">Tap kotak tanggal untuk lihat aktivitas hari itu.</div>
               </div>
 
-              <div class="glass glass-3d card">
+              <div class="glass card">
                 <div class="card-head">
-                  <div class="card-title">
-                    <svg class="icon" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
-                    Rekor Pribadi
-                  </div>
-                  <span class="tag">All-Time</span>
+                  <div class="card-title">Rekor &amp; Agenda</div>
+                  <span id="today-badge" class="tag"></span>
                 </div>
+                <div id="today-plan" style="margin-bottom:12px;"></div>
                 <div id="pr-strip" class="grid-3"></div>
               </div>
             </div>
           </div>
 
-          <div class="glass card">
-            <div class="card-head">
-              <div class="card-title">
-                <svg class="icon" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
-                Kurva Berat Badan Menuju Target
+          <!-- Second Row: Rute 3D Terakhir + Kurva BB -->
+          <div class="grid-2">
+            <div class="glass card">
+              <div class="card-head">
+                <div class="card-title">Rute 3D Lari Terakhir</div>
+                <button class="btn btn-sm" onclick="switchTab('runs')">Detail Analitik</button>
               </div>
-              <button class="btn btn-sm" onclick="switchTab('body')">Catat Harian</button>
+              <div id="overview-latest-run"></div>
             </div>
-            <div class="stage-well">
-              <canvas id="ov-weight-chart" height="165"></canvas>
+
+            <div class="glass card">
+              <div class="card-head">
+                <div class="card-title">Kurva Berat Badan</div>
+                <button class="btn btn-sm" onclick="switchTab('body')">Catat Harian</button>
+              </div>
+              <div class="stage-well">
+                <canvas id="ov-weight-chart" height="190"></canvas>
+              </div>
+              <div id="overview-timeline" class="stack" style="gap:7px;margin-top:12px;"></div>
             </div>
           </div>
         </section>
 
-        <!-- ==================== TAB 2: RUNS & AOLON GPX ==================== -->
-        <section id="view-runs" class="stack hidden">
+        <!-- ==================== TAB 2: LARI & AOLON GPX ==================== -->
+        <section id="view-runs" class="stack hidden view-animate">
           <div class="glass card">
             <div class="card-head">
-              <div class="card-title">
-                <svg class="icon c-mint" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                Impor File GPX Aolon Navi R5
-              </div>
-              <span class="tag tag-mint">Auto-Fix XML &amp; Strava Ready</span>
+              <div class="card-title">Impor File GPX Aolon Navi R5</div>
+              <span class="tag tag-mint">Auto-Fix Pause &amp; Strava Ready</span>
             </div>
             <label id="gpx-dropzone" for="gpx-file-input" class="dropzone" style="display:block;">
               <div class="dropzone-icon">
                 <svg class="icon icon-lg" viewBox="0 0 24 24"><path d="M12 3v12"/><polyline points="7 8 12 3 17 8"/><path d="M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/></svg>
               </div>
-              <div style="font-weight:700;font-size:14px;">Pilih atau seret file <span class="c-mint">.gpx</span> dari Aolon</div>
-              <div class="muted" style="font-size:12px;margin-top:4px;">Otomatis simpan ke database, hitung splits, zona HR, cadence lari, dan konversi format Strava</div>
+              <div style="font-weight:700;font-size:14px;color:var(--text-strong);">Pilih atau seret file <span style="color:var(--azure);">.gpx</span> dari Aolon</div>
+              <div class="muted" style="font-size:12px;margin-top:4px;">Otomatis simpan ke cloud, buang jeda pause, hitung splits &amp; zona HR, lalu kirim ke Strava</div>
             </label>
             <div id="gpx-upload-status" class="muted" style="font-size:12px;margin-top:9px;"></div>
           </div>
@@ -234,59 +318,99 @@
           </div>
         </section>
 
-        <!-- ==================== TAB 3: WORKOUTS ==================== -->
-        <section id="view-workouts" class="stack hidden">
+        <!-- ==================== TAB 3: LATIHAN & STRETCHING 5 MENIT ==================== -->
+        <section id="view-workouts" class="stack hidden view-animate">
           <div class="glass card stack" style="gap:15px;">
             <div class="card-head" style="margin-bottom:0;">
               <div>
-                <div class="card-title">
-                  <svg class="icon" viewBox="0 0 24 24"><path d="M6.5 6.5h11"/><path d="M6.5 17.5h11"/><path d="M4 9v6"/><path d="M20 9v6"/><path d="M12 6.5v11"/></svg>
-                  Latihan Rumah Terpandu
-                </div>
-                <div class="muted" style="font-size:12px;margin-top:2px;">Ikuti urutan dari atas ke bawah. Centang tiap set selesai — progres otomatis tersimpan.</div>
+                <div class="card-title">Latihan Rumah &amp; Stretching</div>
+                <div class="muted" style="font-size:12px;margin-top:2px;">Pilih latihan kekuatan atau panduan Stretching 5 Menit habis lari &amp; futsal.</div>
               </div>
               <span id="workout-autosave-badge" class="tag">Siap mulai</span>
             </div>
 
-            <!-- Controls Row: Day Selector + Equipment Mode Toggle -->
+            <!-- Mode Selector: Tanpa Alat / Dumbbell & Bar / Stretching 5 Menit -->
             <div class="workout-controls">
-              <div class="session-tabs">
+              <div class="equip-toggle" aria-label="Pilih mode latihan">
+                <button class="equip-btn active" data-equip="bodyweight">Tanpa Alat</button>
+                <button class="equip-btn" data-equip="dumbbell">Dumbbell &amp; Bar</button>
+                <button class="equip-btn" data-equip="stretching">Stretching 5 Menit</button>
+              </div>
+              <div id="strength-day-tabs" class="session-tabs">
                 <button class="session-tab-btn active" data-session="strength_a">Senin &middot; Upper</button>
                 <button class="session-tab-btn" data-session="strength_b">Rabu &middot; Lower + Core</button>
                 <button class="session-tab-btn" data-session="strength_c">Jumat &middot; Full Body</button>
               </div>
-              <div class="equip-toggle" aria-label="Pilih mode alat">
-                <button class="equip-btn active" data-equip="bodyweight">Tanpa Alat</button>
-                <button class="equip-btn" data-equip="dumbbell">Dumbbell &amp; Bar</button>
+            </div>
+
+            <!-- STRENGTH SECTION -->
+            <div id="strength-mode-panel" class="stack" style="gap:14px;">
+              <div class="session-progress-box">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+                  <div style="font-size:13px;font-weight:700;color:var(--text-strong);" id="workout-session-heading">Senin &middot; Upper Body</div>
+                  <div class="mono muted" style="font-size:12px;" id="workout-progress-text">0 / 0 set selesai (0%)</div>
+                </div>
+                <div class="progress-track">
+                  <div id="workout-progress-fill" class="progress-fill" style="width:0%;"></div>
+                </div>
+              </div>
+
+              <div class="warmup-box">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                  <div class="micro-label"><span class="dot dot-azure"></span>Langkah 0 &middot; Pemanasan (5 Menit)</div>
+                  <span class="muted" style="font-size:11px;">Tap untuk centang</span>
+                </div>
+                <div id="warmup-list" class="warmup-list"></div>
+              </div>
+
+              <div id="exercises-container" class="stack" style="gap:11px;"></div>
+
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding-top:4px;">
+                <button id="btn-reset-workout" type="button" class="btn btn-sm btn-ghost">Reset Centang Hari Ini</button>
+                <button id="btn-manual-rest" type="button" class="btn btn-sm" onclick="startRestTimer(60, 'Istirahat')">Timer Istirahat 60 dtk</button>
               </div>
             </div>
 
-            <!-- Live Session Progress Bar -->
-            <div class="session-progress-box">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-                <div style="font-size:13px;font-weight:600;color:var(--text-strong);" id="workout-session-heading">Senin &middot; Upper Body</div>
-                <div class="mono muted" style="font-size:12px;" id="workout-progress-text">0 / 0 set selesai (0%)</div>
-              </div>
-              <div class="progress-track">
-                <div id="workout-progress-fill" class="progress-fill" style="width:0%;"></div>
-              </div>
-            </div>
+            <!-- STRETCHING 5 MENIT STUDIO (Built-in Anatomy SVG + 30s Kiri/Kanan Timer) -->
+            <div id="stretching-mode-panel" class="stack hidden" style="gap:14px;">
+              <div id="stretch-pose-tabs" class="session-tabs" style="align-self:flex-start;"></div>
+              <div class="stretch-stage-grid">
+                <div class="stretch-svg-box">
+                  <div id="stretch-svg-stage"></div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:11.5px;" class="muted">
+                    <span style="display:inline-flex;align-items:center;gap:6px;">
+                      <span class="dot dot-amber"></span>Area otot yang ketarik
+                    </span>
+                    <span id="stretch-counter" class="mono">1 / 5</span>
+                  </div>
+                </div>
 
-            <!-- Step 0: Warm-Up Checklist -->
-            <div class="warmup-box">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                <div class="micro-label"><span class="dot dot-azure"></span>Langkah 0 &middot; Pemanasan (5 Menit)</div>
-                <span class="muted" style="font-size:11px;">Tap untuk centang</span>
+                <div class="stretch-timer-box">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                    <div id="stretch-title" style="font-size:15px;font-weight:700;color:var(--text-strong);"></div>
+                    <span id="stretch-target" class="tag tag-azure"></span>
+                  </div>
+                  <ul id="stretch-cues" style="margin:0;padding-left:16px;font-size:12.5px;color:var(--text-soft);line-height:1.55;"></ul>
+
+                  <div class="glass-well" style="padding:12px 13px;display:flex;flex-direction:column;gap:9px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                      <div style="display:flex;gap:5px;">
+                        <button id="st-side-left" type="button" class="btn btn-sm btn-primary">Kiri</button>
+                        <button id="st-side-right" type="button" class="btn btn-sm">Kanan</button>
+                      </div>
+                      <div id="st-timer-val" class="mono" style="font-size:22px;font-weight:700;color:var(--text-strong);">00:30</div>
+                    </div>
+                    <div class="progress-track" style="margin-top:0;">
+                      <div id="st-timer-bar" class="progress-fill" style="width:100%;"></div>
+                    </div>
+                    <div style="display:flex;gap:7px;">
+                      <button id="st-btn-toggle" type="button" class="btn btn-primary btn-sm" style="flex:1;">Mulai 30 dtk</button>
+                      <button id="st-btn-reset" type="button" class="btn btn-sm">Reset</button>
+                      <button id="st-btn-next" type="button" class="btn btn-sm">Lanjut &rarr;</button>
+                    </div>
+                  </div>
+                </div>
               </div>
-              <div id="warmup-list" class="warmup-list"></div>
-            </div>
-
-            <!-- Ordered Exercise Cards -->
-            <div id="exercises-container" class="stack" style="gap:11px;"></div>
-
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding-top:4px;">
-              <button id="btn-reset-workout" type="button" class="btn btn-sm btn-ghost">Reset Centang Hari Ini</button>
-              <button id="btn-manual-rest" type="button" class="btn btn-sm" onclick="startRestTimer(60, 'Istirahat')">Timer Istirahat 60 dtk</button>
             </div>
           </div>
 
@@ -298,15 +422,89 @@
           </div>
         </section>
 
-        <!-- ==================== TAB 4: BODY, SLEEP & HABIT ==================== -->
-        <section id="view-body" class="stack hidden">
+        <!-- ==================== TAB 4: NUTRISI, KALORI & TUBUH ==================== -->
+        <section id="view-body" class="stack hidden view-animate">
+          <!-- QUICK KALORI & PROTEIN TRACKER + PENILAIAN OTOMATIS -->
+          <div id="nutrition-card" class="glass card stack" style="gap:14px;">
+            <div class="card-head" style="margin-bottom:0;">
+              <div>
+                <div class="card-title">Quick Kalori &amp; Protein Hari Ini</div>
+                <div class="muted" style="font-size:12px;">1-tap menu lokal atau ketik makananmu — otomatis dinilai terhadap target turun BB &amp; olahraga hari ini.</div>
+              </div>
+              <span id="nut-bonus-badge" class="tag tag-mint">Bonus Olahraga +0 kkal</span>
+            </div>
+
+            <!-- Live Verdict Banner -->
+            <div id="nut-verdict-box" class="verdict-banner v-empty">
+              <div id="nut-verdict-title" style="font-weight:700;font-size:13.5px;color:var(--text-strong);">Belum ada catatan makan</div>
+              <div id="nut-verdict-note" class="soft" style="font-size:12.5px;">Tap menu di bawah atau ketik makananmu untuk mulai hitung hari ini.</div>
+            </div>
+
+            <!-- Dual Animated Progress Bars: Calories & Protein -->
+            <div class="grid-2" style="gap:10px;">
+              <div class="stat-mini">
+                <div style="display:flex;justify-content:space-between;align-items:baseline;font-size:12px;">
+                  <span class="muted">Kalori Hari Ini</span>
+                  <span id="nut-cal-text" class="mono" style="font-weight:700;color:var(--text-strong);">0 / 1.900 kkal</span>
+                </div>
+                <div class="progress-track">
+                  <div id="nut-cal-bar" class="progress-fill" style="width:0%;"></div>
+                </div>
+                <div id="nut-cal-sub" class="muted" style="font-size:11px;margin-top:5px;">Batas impas: 2.350 kkal</div>
+              </div>
+              <div class="stat-mini">
+                <div style="display:flex;justify-content:space-between;align-items:baseline;font-size:12px;">
+                  <span class="muted">Protein Harian</span>
+                  <span id="nut-prot-text" class="mono" style="font-weight:700;color:var(--text-strong);">0 / 115 g</span>
+                </div>
+                <div class="progress-track">
+                  <div id="nut-prot-bar" class="progress-fill" style="width:0%;"></div>
+                </div>
+                <div class="muted" style="font-size:11px;margin-top:5px;">Auto-centang target protein saat tembus &ge; 100g</div>
+              </div>
+            </div>
+
+            <!-- 1-Tap Local Meal Chips -->
+            <div>
+              <div class="micro-label" style="margin-bottom:8px;">1-Tap Menu Lokal Favorit</div>
+              <div id="meal-preset-chips" class="meal-chips"></div>
+            </div>
+
+            <!-- Free-Text Smart Auto-Estimate Form -->
+            <form id="meal-custom-form" class="glass-well" style="padding:12px 14px;">
+              <div class="micro-label" style="margin-bottom:8px;">Atau Ketik Makanan Lain (Auto-Tebak Kalori &amp; Protein)</div>
+              <div style="display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:8px;align-items:end;">
+                <div class="field" style="margin-bottom:0;">
+                  <label for="meal-name-in">Nama Makanan</label>
+                  <input id="meal-name-in" type="text" placeholder="Contoh: soto ayam, bakso, sate, nasi padang" required />
+                </div>
+                <div class="field" style="margin-bottom:0;">
+                  <label for="meal-cal-in">Kalori</label>
+                  <input id="meal-cal-in" type="number" min="0" max="3500" placeholder="450" required />
+                </div>
+                <div class="field" style="margin-bottom:0;">
+                  <label for="meal-prot-in">Protein (g)</label>
+                  <input id="meal-prot-in" type="number" step="0.5" min="0" max="200" placeholder="25" required />
+                </div>
+                <button type="submit" class="btn btn-primary" style="height:40px;">Tambah</button>
+              </div>
+            </form>
+
+            <!-- Today's Logged Meals -->
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                <div class="micro-label">Daftar Makan Hari Ini</div>
+                <span id="meal-count-badge" class="muted" style="font-size:11.5px;">0 item</span>
+              </div>
+              <div id="meals-today-list" class="stack" style="gap:7px;"></div>
+            </div>
+          </div>
+
+          <!-- DAILY BODY & HABIT LOGS -->
           <div class="grid-2" style="align-items:start;">
             <div class="glass card">
               <div class="card-head">
-                <div class="card-title">
-                  <svg class="icon c-azure" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
-                  Catatan Harian
-                </div>
+                <div class="card-title">Catatan Harian Tubuh</div>
                 <span class="tag tag-azure">Aolon &amp; Habit</span>
               </div>
               <form id="daily-log-form">
@@ -355,14 +553,14 @@
             </div>
 
             <div class="stack">
-              <div class="glass glass-3d card">
+              <div class="glass card">
                 <div class="card-head">
                   <div class="card-title">Tren Berat Badan</div>
                   <span class="tag tag-mint">Target 68 kg</span>
                 </div>
                 <div class="stage-well"><canvas id="body-weight-chart" height="155"></canvas></div>
               </div>
-              <div class="glass glass-3d card">
+              <div class="glass card">
                 <div class="card-head">
                   <div class="card-title">Durasi Tidur Harian</div>
                   <span class="tag tag-azure">Target 7 Jam</span>
@@ -385,22 +583,71 @@
     <!-- iOS Liquid Glass Floating Bottom Dock (Mobile) -->
     <nav class="bottom-dock" aria-label="Navigasi mobile">
       <button class="dock-btn active" data-tab="overview">
-        <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg>
+        <svg class="icon-fill" viewBox="0 0 256 256"><path d="M224,120v96a8,8,0,0,1-8,8H160a8,8,0,0,1-8-8V164a4,4,0,0,0-4-4H108a4,4,0,0,0-4,4v52a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V120a16,16,0,0,1,4.69-11.31l80-80a16,16,0,0,1,22.62,0l80,80A16,16,0,0,1,224,120Z"/></svg>
         Beranda
       </button>
       <button class="dock-btn" data-tab="runs">
-        <svg class="icon" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/></svg>
+        <svg class="icon-fill" viewBox="0 0 256 256"><path d="M200,168a32.06,32.06,0,0,0-31,24H72a32,32,0,0,1,0-64h96a40,40,0,0,0,0-80H72a8,8,0,0,0,0,16h96a24,24,0,0,1,0,48H72a48,48,0,0,0,0,96h97a32,32,0,1,0,31-40Z"/></svg>
         Lari
       </button>
       <button class="dock-btn" data-tab="workouts">
-        <svg class="icon" viewBox="0 0 24 24"><path d="M6.5 6.5h11"/><path d="M6.5 17.5h11"/><path d="M4 9v6"/><path d="M20 9v6"/><path d="M12 6.5v11"/></svg>
+        <svg class="icon-fill" viewBox="0 0 256 256"><path d="M248,120h-8V88a16,16,0,0,0-16-16H208V64a16,16,0,0,0-16-16H168a16,16,0,0,0-16,16v56H104V64a16,16,0,0,0-16-16H64A16,16,0,0,0,48,64v8H32A16,16,0,0,0,16,88v32H8a8,8,0,0,0,0,16h8v32a16,16,0,0,0,16,16H48v8a16,16,0,0,0,16,16H88a16,16,0,0,0,16-16V136h48v56a16,16,0,0,0,16,16h24a16,16,0,0,0,16-16v-8h16a16,16,0,0,0,16-16V136h8a8,8,0,0,0,0-16Z"/></svg>
         Latihan
       </button>
       <button class="dock-btn" data-tab="body">
-        <svg class="icon" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-        Tubuh
+        <svg class="icon-fill" viewBox="0 0 256 256"><path d="M178,40c-20.65,0-38.73,8.88-50,23.89C116.73,48.88,98.65,40,78,40a62.07,62.07,0,0,0-62,62c0,70,103.79,126.66,108.21,129a8,8,0,0,0,7.58,0C136.21,228.66,240,172,240,102A62.07,62.07,0,0,0,178,40Z"/></svg>
+        Nutrisi
       </button>
     </nav>
+  </div>
+
+  <!-- ==================== OPTIONAL NON-GPS ACTIVITY MODAL (Futsal / Jalan / dll) ==================== -->
+  <div id="activity-modal" class="modal-backdrop hidden">
+    <div class="glass modal-card">
+      <div class="card-head">
+        <div class="card-title">Catat Aktivitas Non-GPS</div>
+        <button id="btn-close-activity" class="btn btn-icon btn-ghost" aria-label="Tutup">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <p class="muted" style="font-size:12px;margin:0 0 14px;">Buat nyalain Heatmap &amp; bonus kalori harian tanpa perlu pakai smartwatch (misal futsal, badminton, jalan cepat).</p>
+      <form id="activity-form">
+        <div class="grid-2" style="gap:10px;">
+          <div class="field">
+            <label for="act-date">Tanggal</label>
+            <input id="act-date" type="date" required />
+          </div>
+          <div class="field">
+            <label for="act-type">Olahraga</label>
+            <select id="act-type">
+              <option value="Futsal">Futsal</option>
+              <option value="Jalan Cepat">Jalan Cepat</option>
+              <option value="Badminton">Badminton</option>
+              <option value="Bersepeda">Bersepeda</option>
+              <option value="Sepak Bola">Sepak Bola</option>
+              <option value="Lainnya">Lainnya</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="act-dur">Durasi (Menit)</label>
+            <input id="act-dur" type="number" min="10" max="240" value="60" required />
+          </div>
+          <div class="field">
+            <label for="act-int">Intensitas</label>
+            <select id="act-int">
+              <option value="Ringan">Ringan</option>
+              <option value="Sedang" selected>Sedang</option>
+              <option value="Tinggi">Tinggi</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="act-notes">Catatan (Opsional)</label>
+          <input id="act-notes" type="text" placeholder="Contoh: main 1 jam, kaki aman" />
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Simpan ke Heatmap</button>
+      </form>
+    </div>
   </div>
 
   <!-- ==================== SETTINGS MODAL ==================== -->
@@ -446,13 +693,19 @@
       </form>
 
       <!-- Strava Direct API Sync Section -->
-      <div id="strava-settings-section" style="margin-top:18px;padding-top:16px;border-top:1px solid rgba(255,255,255,0.09);">
+      <div id="strava-settings-section" style="margin-top:18px;padding-top:16px;border-top:1px solid var(--glass-border-subtle);">
         <div class="card-head" style="margin-bottom:10px;">
-          <div class="card-title">Koneksi Langsung Strava</div>
+          <div class="card-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+              <path d="M15.387 17.944l-2.089-4.116h-3.065L15.387 24l5.15-10.172h-3.066l-2.084 4.116z" fill="#FC4C02" opacity="0.55"/>
+              <path d="M10.233 0L3.463 13.828h4.09l2.68-5.324 2.68 5.324h4.09L10.233 0z" fill="#FC4C02"/>
+            </svg>
+            Koneksi Langsung Strava
+          </div>
           <span id="strava-status-badge" class="tag">Belum terhubung</span>
         </div>
-        <div class="glass-well" style="padding:10px 12px;font-size:12px;margin-bottom:12px;line-height:1.5;" class="soft">
-          <strong style="color:var(--text-strong);">Setup sekali di laptop (bebas Error 403 selamanya):</strong><br />
+        <div class="glass-well soft" style="padding:10px 12px;font-size:12px;margin-bottom:12px;line-height:1.5;">
+          <strong style="color:var(--text-strong);">Setup sekali (bebas Error 403 selamanya):</strong><br />
           1. Buka <a href="https://www.strava.com/settings/api" target="_blank" style="color:var(--azure);">strava.com/settings/api</a><br />
           2. Isi <em>Authorization Callback Domain</em>: <strong id="strava-domain-hint" style="color:var(--text-strong);">localhost</strong><br />
           3. Salin <strong>Client ID</strong> &amp; <strong>Client Secret</strong> ke bawah, lalu klik Hubungkan.
@@ -468,7 +721,7 @@
           </div>
         </div>
         <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin-bottom:12px;cursor:pointer;color:var(--text);">
-          <input id="strava-auto" type="checkbox" style="width:16px;height:16px;accent-color:#fff;box-shadow:none;" />
+          <input id="strava-auto" type="checkbox" style="width:16px;height:16px;accent-color:var(--navy);box-shadow:none;" />
           Otomatis kirim ke Strava setiap kali upload GPX Aolon
         </label>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -478,7 +731,7 @@
       </div>
 
       <!-- iPhone 1-Tap Apple Shortcuts Section -->
-      <div style="margin-top:18px;padding-top:16px;border-top:1px solid rgba(255,255,255,0.09);">
+      <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--glass-border-subtle);">
         <div class="card-head" style="margin-bottom:8px;">
           <div class="card-title">1-Tap Share iPhone (Apple Shortcuts)</div>
           <span class="tag tag-azure">Share Sheet</span>
@@ -496,7 +749,7 @@
         </div>
       </div>
 
-      <div style="margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.08);display:flex;justify-content:flex-end;">
+      <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--glass-border-subtle);display:flex;justify-content:flex-end;">
         <button id="btn-logout-modal" class="btn btn-danger btn-sm">Keluar dari Akun</button>
       </div>
     </div>
@@ -507,7 +760,7 @@
     <div class="glass modal-card modal-card-wide">
       <div class="card-head">
         <div class="card-title">
-          <svg class="icon" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>
           Stiker IG Story (PNG Transparan)
         </div>
         <button id="btn-close-ig" class="btn btn-icon btn-ghost" aria-label="Tutup">
@@ -565,19 +818,19 @@
           <div class="glass-well" style="padding:11px 13px;">
             <div class="micro-label" style="margin-bottom:8px;">Elemen Ditampilkan</div>
             <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin-bottom:7px;cursor:pointer;text-transform:none;letter-spacing:0;color:var(--text);">
-              <input id="ig-opt-route" type="checkbox" checked style="width:16px;height:16px;accent-color:#fff;box-shadow:none;" />
+              <input id="ig-opt-route" type="checkbox" checked style="width:16px;height:16px;accent-color:var(--navy);box-shadow:none;" />
               Peta Rute GPS
             </label>
             <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin-bottom:7px;cursor:pointer;text-transform:none;letter-spacing:0;color:var(--text);">
-              <input id="ig-opt-biometrics" type="checkbox" checked style="width:16px;height:16px;accent-color:#fff;box-shadow:none;" />
+              <input id="ig-opt-biometrics" type="checkbox" checked style="width:16px;height:16px;accent-color:var(--navy);box-shadow:none;" />
               Heart Rate &amp; Cadence
             </label>
             <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin-bottom:7px;cursor:pointer;text-transform:none;letter-spacing:0;color:var(--text);">
-              <input id="ig-opt-shadow" type="checkbox" checked style="width:16px;height:16px;accent-color:#fff;box-shadow:none;" />
+              <input id="ig-opt-shadow" type="checkbox" checked style="width:16px;height:16px;accent-color:var(--navy);box-shadow:none;" />
               Drop Shadow (jelas di foto)
             </label>
             <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;text-transform:none;letter-spacing:0;color:var(--text);">
-              <input id="ig-opt-wm" type="checkbox" checked style="width:16px;height:16px;accent-color:#fff;box-shadow:none;" />
+              <input id="ig-opt-wm" type="checkbox" checked style="width:16px;height:16px;accent-color:var(--navy);box-shadow:none;" />
               Watermark (Khaiz Fit)
             </label>
           </div>
@@ -592,14 +845,14 @@
           </div>
 
           <div class="muted" style="font-size:11.5px;line-height:1.45;">
-            Cara tempel di IG Story iPhone: simpan PNG → buka Foto → tahan stiker atau <strong>Copy</strong> → buka IG Story → klik <strong>Aa</strong> → <strong>Paste</strong>.
+            Cara tempel di IG Story iPhone: simpan PNG &rarr; buka Foto &rarr; tahan stiker atau <strong>Copy</strong> &rarr; buka IG Story &rarr; klik <strong>Aa</strong> &rarr; <strong>Paste</strong>.
           </div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Floating Liquid Glass Rest / Hold Timer (always visible while scrolling) -->
+  <!-- Floating Liquid Glass Rest / Hold Timer -->
   <div id="floating-timer" class="floating-timer hidden">
     <div style="display:flex;align-items:center;gap:10px;">
       <span class="dot dot-azure"></span>
@@ -619,6 +872,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script src="/static/app.js?v=12"></script>
+  <script src="/static/app.js?v=14"></script>
 </body>
 </html>

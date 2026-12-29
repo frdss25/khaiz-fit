@@ -137,25 +137,29 @@ def parse_and_convert_gpx(raw_text: str, filename: str = "run.gpx", max_hr_ref: 
     cum_dists = [0.0]
     step_dists = [0.0]
     step_dts = [0.0]
+    km_pause_s = 0.0
     for i in range(1, len(raw_pts)):
         p_prev, p_cur = raw_pts[i - 1], raw_pts[i]
         d = haversine_m(p_prev["lat"], p_prev["lon"], p_cur["lat"], p_cur["lon"])
         dt = (p_cur["dt"] - p_prev["dt"]).total_seconds() if (p_cur["dt"] and p_prev["dt"]) else 1.0
         if dt <= 0:
             dt = 1.0
-        # Filter GPS teleport glitches (> 12 m/s)
-        valid_d = d if (d / dt <= 12.0) else 0.0
+        is_pause_gap = dt > 15.0
+        # Filter GPS teleport glitches (> 12 m/s) and pause jump gaps
+        valid_d = d if (not is_pause_gap and (d / dt <= 12.0)) else 0.0
         total_dist_m += valid_d
         cum_dists.append(total_dist_m)
         step_dists.append(valid_d)
-        step_dts.append(dt)
+        step_dts.append(0.0 if is_pause_gap else dt)
+        if is_pause_gap:
+            km_pause_s += dt
 
-        # Rolling 6-second window so 2s GPS coordinate quantization doesn't drop moving time
+        # Rolling 6-second window; automatically discard watch pause gaps (>15s) just like Strava
         w_start = max(1, i - 5)
         w_dist = sum(step_dists[w_start:i + 1])
         w_dt = sum(step_dts[w_start:i + 1])
         cad_now = p_cur.get("cad_spm") or 0
-        if (w_dt > 0 and (w_dist / w_dt) >= 0.55) or cad_now >= 70:
+        if not is_pause_gap and ((w_dt > 0 and (w_dist / w_dt) >= 0.55) or cad_now >= 70):
             moving_time_s += dt
 
         if smoothed_ele[i] is not None and smoothed_ele[i - 1] is not None:
@@ -165,7 +169,8 @@ def parse_and_convert_gpx(raw_text: str, filename: str = "run.gpx", max_hr_ref: 
 
         if total_dist_m >= km_target:
             seg = raw_pts[km_start_idx:i + 1]
-            seg_dt = (p_cur["dt"] - km_start_t).total_seconds() if (p_cur["dt"] and km_start_t) else len(seg)
+            raw_seg_dt = (p_cur["dt"] - km_start_t).total_seconds() if (p_cur["dt"] and km_start_t) else len(seg)
+            seg_dt = max(1.0, raw_seg_dt - km_pause_s)
             seg_hrs = [x["hr"] for x in seg if x["hr"] is not None]
             seg_cads = [x["cad_spm"] for x in seg if x["cad_spm"] is not None and x["cad_spm"] > 0]
             e_start = smoothed_ele[km_start_idx]
@@ -182,6 +187,7 @@ def parse_and_convert_gpx(raw_text: str, filename: str = "run.gpx", max_hr_ref: 
             km_target += 1000.0
             km_start_idx = i
             km_start_t = p_cur["dt"]
+            km_pause_s = 0.0
 
     # Elapsed time
     if raw_pts[0]["dt"] and raw_pts[-1]["dt"]:
