@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="manifest" href="/static/manifest.json" />
-  <link rel="stylesheet" href="/static/styles.css?v=17" />
+  <link rel="stylesheet" href="/static/styles.css?v=18" />
   <title>Khaiz Fit — Personal Performance Studio</title>
   <script>
     (function() {
@@ -661,116 +661,168 @@
     </div>
   </div>
 
-  <!-- ==================== SETTINGS MODAL ==================== -->
+  <!-- ==================== SETTINGS MODAL (CLEAN 3-TAB iOS DESIGN) ==================== -->
   <div id="settings-modal" class="modal-backdrop hidden">
     <div class="glass modal-card">
-      <div class="card-head">
-        <div class="card-title">Pengaturan Akun &amp; Target</div>
+      <div class="card-head" style="margin-bottom:12px;">
+        <div class="card-title">Pengaturan</div>
         <button id="btn-close-settings" class="btn btn-icon btn-ghost" aria-label="Tutup">
           <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
-      <form id="settings-form">
-        <div class="field">
-          <label for="set-name">Nama Tampilan</label>
-          <input id="set-name" type="text" required />
-        </div>
-        <div class="grid-2" style="gap:10px;">
-          <div class="field">
-            <label for="set-height">Tinggi (cm)</label>
-            <input id="set-height" type="number" step="0.5" required />
-          </div>
-          <div class="field">
-            <label for="set-target-w">Target BB (kg)</label>
-            <input id="set-target-w" type="number" step="0.5" required />
-          </div>
-          <div class="field">
-            <label for="set-maxhr">Max Heart Rate</label>
-            <input id="set-maxhr" type="number" required />
-          </div>
-          <div class="field">
-            <label for="set-quota">Kuota Rokok / Hari</label>
-            <input id="set-quota" type="number" min="0" max="40" required />
-          </div>
-        </div>
-        <div class="field">
-          <label for="set-newpw">Password Baru (opsional)</label>
-          <input id="set-newpw" type="password" placeholder="Kosongkan jika tidak ganti" />
-        </div>
-        <div style="display:flex;gap:8px;margin-top:14px;">
-          <button type="submit" class="btn btn-primary" style="flex:1;">Simpan Perubahan</button>
-          <a href="/api/export-backup" class="btn">Backup JSON</a>
-        </div>
-      </form>
 
-      <!-- Strava Direct API Sync Section -->
-      <div id="strava-settings-section" style="margin-top:18px;padding-top:16px;border-top:1px solid var(--glass-border-subtle);">
-        <div class="card-head" style="margin-bottom:10px;">
-          <div class="card-title">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-              <path d="M15.387 17.944l-2.089-4.116h-3.065L15.387 24l5.15-10.172h-3.066l-2.084 4.116z" fill="#FC4C02" opacity="0.55"/>
-              <path d="M10.233 0L3.463 13.828h4.09l2.68-5.324 2.68 5.324h4.09L10.233 0z" fill="#FC4C02"/>
-            </svg>
-            Koneksi Langsung Strava
+      <!-- 3 Clean Segmented Tabs -->
+      <div class="settings-tabs" role="tablist">
+        <button type="button" class="settings-tab-btn active" data-set-tab="profil">Profil</button>
+        <button type="button" class="settings-tab-btn" data-set-tab="integrasi">Integrasi</button>
+        <button type="button" class="settings-tab-btn" data-set-tab="tampilan">Tampilan</button>
+      </div>
+
+      <!-- TAB 1: PROFIL & TARGET -->
+      <div id="set-pane-profil" class="stack" style="gap:12px;">
+        <form id="settings-form" class="settings-group">
+          <div class="field" style="margin-bottom:0;">
+            <label for="set-name">Nama Tampilan</label>
+            <input id="set-name" type="text" required />
           </div>
-          <span id="strava-status-badge" class="tag">Belum terhubung</span>
-        </div>
-        <div class="glass-well soft" style="padding:10px 12px;font-size:12px;margin-bottom:12px;line-height:1.5;">
-          <strong style="color:var(--text-strong);">Setup sekali (bebas Error 403 selamanya):</strong><br />
-          1. Buka <a href="https://www.strava.com/settings/api" target="_blank" style="color:var(--azure);">strava.com/settings/api</a><br />
-          2. Isi <em>Authorization Callback Domain</em>: <strong id="strava-domain-hint" style="color:var(--text-strong);">localhost</strong><br />
-          3. Salin <strong>Client ID</strong> &amp; <strong>Client Secret</strong> ke bawah, lalu klik Hubungkan.
-        </div>
-        <div class="grid-2" style="gap:10px;">
-          <div class="field">
-            <label for="strava-cid">Client ID</label>
-            <input id="strava-cid" type="text" placeholder="Contoh: 142890" />
+          <div class="grid-2" style="gap:10px;">
+            <div class="field" style="margin-bottom:0;">
+              <label for="set-height">Tinggi (cm)</label>
+              <input id="set-height" type="number" step="0.5" required />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="set-target-w">Target BB (kg)</label>
+              <input id="set-target-w" type="number" step="0.5" required />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="set-maxhr">Max Heart Rate</label>
+              <input id="set-maxhr" type="number" required />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="set-quota">Kuota Rokok / Hari</label>
+              <input id="set-quota" type="number" min="0" max="40" required />
+            </div>
           </div>
-          <div class="field">
-            <label for="strava-secret">Client Secret</label>
-            <input id="strava-secret" type="password" placeholder="••••••••••••" />
+          <div class="field" style="margin-bottom:0;">
+            <label for="set-newpw">Password Baru (Opsional)</label>
+            <input id="set-newpw" type="password" placeholder="Kosongkan jika tidak ganti" />
           </div>
+          <button type="submit" class="btn btn-primary btn-full" style="margin-top:4px;">Simpan Perubahan</button>
+        </form>
+      </div>
+
+      <!-- TAB 2: STRAVA & APPLE SHORTCUTS -->
+      <div id="set-pane-integrasi" class="stack hidden" style="gap:12px;">
+        <!-- Strava Grouped Card -->
+        <div id="strava-settings-section" class="settings-group">
+          <div class="settings-row">
+            <div class="card-title" style="font-size:14px;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+                <path d="M15.387 17.944l-2.089-4.116h-3.065L15.387 24l5.15-10.172h-3.066l-2.084 4.116z" fill="#FC4C02" opacity="0.55"/>
+                <path d="M10.233 0L3.463 13.828h4.09l2.68-5.324 2.68 5.324h4.09L10.233 0z" fill="#FC4C02"/>
+              </svg>
+              Strava
+            </div>
+            <span id="strava-status-badge" class="tag">Belum terhubung</span>
+          </div>
+
+          <div class="settings-row">
+            <div>
+              <div style="font-weight:600;font-size:13px;color:var(--text-strong);">Auto-Upload ke Strava</div>
+              <div class="muted" style="font-size:11.5px;">Otomatis kirim tiap upload GPX atau Pintasan iPhone</div>
+            </div>
+            <label class="ios-switch">
+              <input id="strava-auto" type="checkbox" />
+              <span class="ios-slider"></span>
+            </label>
+          </div>
+
+          <details id="strava-creds-details" class="settings-details">
+            <summary>Pengaturan API Strava &amp; Koneksi &#9662;</summary>
+            <div class="stack" style="gap:10px;margin-top:10px;">
+              <div class="glass-well soft" style="padding:9px 11px;font-size:11.5px;line-height:1.45;">
+                Callback Domain di <a href="https://www.strava.com/settings/api" target="_blank" style="color:var(--azure);">strava.com/settings/api</a>: <strong id="strava-domain-hint" style="color:var(--text-strong);">localhost</strong>
+              </div>
+              <div class="grid-2" style="gap:8px;">
+                <div class="field" style="margin-bottom:0;">
+                  <label for="strava-cid">Client ID</label>
+                  <input id="strava-cid" type="text" placeholder="313701" />
+                </div>
+                <div class="field" style="margin-bottom:0;">
+                  <label for="strava-secret">Client Secret</label>
+                  <input id="strava-secret" type="password" placeholder="••••••••" />
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;">
+                <button id="btn-strava-connect" type="button" class="btn btn-coral btn-sm" style="flex:1;">Simpan &amp; Hubungkan</button>
+                <button id="btn-strava-disconnect" type="button" class="btn btn-danger btn-sm hidden">Putuskan</button>
+              </div>
+            </div>
+          </details>
         </div>
-        <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin-bottom:12px;cursor:pointer;color:var(--text);">
-          <input id="strava-auto" type="checkbox" style="width:16px;height:16px;accent-color:var(--navy);box-shadow:none;" />
-          Otomatis kirim ke Strava setiap kali upload GPX Aolon
-        </label>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button id="btn-strava-connect" type="button" class="btn btn-coral" style="flex:1;">Simpan &amp; Hubungkan Strava</button>
-          <button id="btn-strava-disconnect" type="button" class="btn btn-danger btn-sm hidden">Putuskan</button>
+
+        <!-- Apple Shortcuts Grouped Card -->
+        <div class="settings-group">
+          <div class="settings-row">
+            <div class="card-title" style="font-size:14px;">Apple Shortcuts (1-Tap)</div>
+            <span class="tag tag-azure">iPhone</span>
+          </div>
+          <div class="muted" style="font-size:11.5px;line-height:1.45;">
+            URL rahasia untuk Pintasan Share Sheet iPhone (jangan dibagikan).
+          </div>
+          <input id="shortcut-url-input" type="text" readonly class="mono" style="font-size:11px;" />
+          <div style="display:flex;gap:8px;">
+            <button id="btn-copy-shortcut" type="button" class="btn btn-primary btn-sm" style="flex:1;">Salin URL Shortcut</button>
+            <button id="btn-reset-shortcut" type="button" class="btn btn-sm">Reset Token</button>
+          </div>
         </div>
       </div>
 
-      <!-- iPhone 1-Tap Apple Shortcuts Section -->
-      <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--glass-border-subtle);">
-        <div class="card-head" style="margin-bottom:8px;">
-          <div class="card-title">1-Tap Share iPhone (Apple Shortcuts)</div>
-          <span class="tag tag-azure">Share Sheet</span>
-        </div>
-        <div class="muted" style="font-size:12px;margin-bottom:10px;line-height:1.45;">
-          Salin URL pribadi di bawah untuk dipakai di aplikasi <strong>Shortcuts (Pintasan)</strong> iPhone agar bisa kirim GPX 1-tap langsung dari App Aolon ke Khaiz Fit &amp; Strava.
-        </div>
-        <div class="field" style="margin-bottom:10px;">
-          <label for="shortcut-url-input">URL Pribadi Shortcut (Jangan Bagikan)</label>
-          <input id="shortcut-url-input" type="text" readonly class="mono" style="font-size:11.5px;" />
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button id="btn-copy-shortcut" type="button" class="btn btn-primary btn-sm" style="flex:1;">Salin URL Shortcut</button>
-          <button id="btn-reset-shortcut" type="button" class="btn btn-sm">Reset Token</button>
-        </div>
-      </div>
+      <!-- TAB 3: TAMPILAN & DATA -->
+      <div id="set-pane-tampilan" class="stack hidden" style="gap:12px;">
+        <div class="settings-group">
+          <div class="settings-row">
+            <div>
+              <div style="font-weight:600;font-size:13px;color:var(--text-strong);">Mode Gelap (Midnight Glass)</div>
+              <div class="muted" style="font-size:11.5px;">Lebih adem untuk dipakai malam hari</div>
+            </div>
+            <label class="ios-switch">
+              <input id="set-dark-mode" type="checkbox" />
+              <span class="ios-slider"></span>
+            </label>
+          </div>
 
-      <!-- Stark Edition Toggle inside Settings -->
-      <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--glass-border-subtle);display:flex;align-items:center;justify-content:space-between;gap:12px;">
-        <div>
-          <div style="font-weight:700;font-size:13px;color:var(--text-strong);">Stark Edition (Arc Reactor &amp; Iron Man)</div>
-          <div class="muted" style="font-size:11.5px;">Tampilkan J.A.R.V.I.S. HUD &amp; Iron Man terbang di Beranda</div>
-        </div>
-        <input id="set-stark-mode" type="checkbox" checked style="width:18px;height:18px;accent-color:var(--navy);cursor:pointer;box-shadow:none;" />
-      </div>
+          <div class="settings-divider"></div>
 
-      <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--glass-border-subtle);display:flex;justify-content:flex-end;">
-        <button id="btn-logout-modal" class="btn btn-danger btn-sm">Keluar dari Akun</button>
+          <div class="settings-row">
+            <div>
+              <div style="font-weight:600;font-size:13px;color:var(--text-strong);">Stark Edition (Iron Man HUD)</div>
+              <div class="muted" style="font-size:11.5px;">Arc Reactor, J.A.R.V.I.S. HUD &amp; Iron Man di Beranda</div>
+            </div>
+            <label class="ios-switch">
+              <input id="set-stark-mode" type="checkbox" checked />
+              <span class="ios-slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <div class="settings-row">
+            <div>
+              <div style="font-weight:600;font-size:13px;color:var(--text-strong);">Cadangkan Data</div>
+              <div class="muted" style="font-size:11.5px;">Download seluruh riwayat lari, makan &amp; latihan (.json)</div>
+            </div>
+            <a href="/api/export-backup" class="btn btn-sm">Backup</a>
+          </div>
+          <div class="settings-divider"></div>
+          <div class="settings-row">
+            <div>
+              <div style="font-weight:600;font-size:13px;color:var(--coral);">Keluar dari Akun</div>
+              <div class="muted" style="font-size:11.5px;">Akhiri sesi login di perangkat ini</div>
+            </div>
+            <button id="btn-logout-modal" type="button" class="btn btn-danger btn-sm">Keluar</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -899,6 +951,6 @@
   <canvas id="sparkle-canvas" class="hidden" aria-hidden="true"></canvas>
   <div id="toast" class="toast hidden"></div>
 
-  <script src="/static/app.js?v=17"></script>
+  <script src="/static/app.js?v=18"></script>
 </body>
 </html>

@@ -2070,7 +2070,50 @@ document.getElementById('daily-log-form').addEventListener('submit', async (e) =
   await loadDashboard();
 });
 
-// ==================== SETTINGS MODAL & STRAVA CONNECT ====================
+// ==================== SETTINGS MODAL (3-TAB iOS DESIGN) ====================
+function switchSettingsTab(tabName) {
+  document.querySelectorAll('.settings-tab-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.setTab === tabName);
+  });
+  ['profil', 'integrasi', 'tampilan'].forEach((t) => {
+    document.getElementById(`set-pane-${t}`)?.classList.toggle('hidden', t !== tabName);
+  });
+}
+document.querySelectorAll('.settings-tab-btn').forEach((b) => {
+  b.addEventListener('click', () => switchSettingsTab(b.dataset.setTab));
+});
+
+document.getElementById('set-dark-mode')?.addEventListener('change', (e) => {
+  if (e.target.checked !== isDarkTheme()) toggleTheme();
+});
+
+document.getElementById('strava-auto')?.addEventListener('change', async (e) => {
+  if (!APP.user?.strava_connected) return;
+  try {
+    await api('/api/strava/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        client_id: APP.user.strava_client_id || document.getElementById('strava-cid').value.trim(),
+        client_secret: '',
+        auto_upload: e.target.checked,
+      }),
+    });
+    APP.user.strava_auto_upload = e.target.checked;
+    toast(e.target.checked ? 'Auto-Upload Strava diaktifkan.' : 'Auto-Upload Strava dimatikan.');
+  } catch (err) {
+    toast(err.message);
+  }
+});
+
+// Close modals cleanly when clicking backdrop
+document.getElementById('settings-modal')?.addEventListener('click', (e) => {
+  if (e.target.id === 'settings-modal') e.target.classList.add('hidden');
+});
+document.getElementById('activity-modal')?.addEventListener('click', (e) => {
+  if (e.target.id === 'activity-modal') e.target.classList.add('hidden');
+});
+
 function openSettings(focusStrava = false) {
   const u = APP.user;
   if (!u) return;
@@ -2080,29 +2123,35 @@ function openSettings(focusStrava = false) {
   document.getElementById('set-maxhr').value = u.max_hr;
   document.getElementById('set-quota').value = u.smoke_quota;
   document.getElementById('set-newpw').value = '';
+
   const stChk = document.getElementById('set-stark-mode');
   if (stChk) stChk.checked = isStarkMode();
+  const dkChk = document.getElementById('set-dark-mode');
+  if (dkChk) dkChk.checked = isDarkTheme();
 
-  // Populate Strava section
+  // Populate Strava section (fold credentials neatly if already connected!)
   const domEl = document.getElementById('strava-domain-hint');
   if (domEl) domEl.textContent = window.location.hostname || 'localhost';
   document.getElementById('strava-cid').value = u.strava_client_id || '';
   document.getElementById('strava-secret').value = '';
-  document.getElementById('strava-secret').placeholder = u.strava_has_secret ? 'Tersimpan (isi hanya jika ganti)' : 'Paste Client Secret dari Strava';
+  document.getElementById('strava-secret').placeholder = u.strava_has_secret ? 'Tersimpan' : 'Client Secret Strava';
   document.getElementById('strava-auto').checked = !!u.strava_auto_upload;
   const sBadge = document.getElementById('strava-status-badge');
   const sBtn = document.getElementById('btn-strava-connect');
   const dBtn = document.getElementById('btn-strava-disconnect');
+  const credsDet = document.getElementById('strava-creds-details');
   if (u.strava_connected) {
     sBadge.className = 'tag tag-mint';
     sBadge.textContent = `Terhubung · ${u.strava_athlete_name || 'Strava'}`;
-    sBtn.textContent = 'Simpan / Hubungkan Ulang';
+    sBtn.textContent = 'Hubungkan Ulang';
     dBtn.classList.remove('hidden');
+    if (credsDet) credsDet.open = false;
   } else {
     sBadge.className = 'tag';
     sBadge.textContent = 'Belum terhubung';
-    sBtn.textContent = 'Simpan & Hubungkan Strava';
+    sBtn.textContent = 'Simpan & Hubungkan';
     dBtn.classList.add('hidden');
+    if (credsDet) credsDet.open = true;
   }
 
   // Populate Apple Shortcuts URL
@@ -2111,10 +2160,8 @@ function openSettings(focusStrava = false) {
     scInput.value = `${window.location.origin}/api/shortcut/upload/${u.shortcut_token}`;
   }
 
+  switchSettingsTab(focusStrava ? 'integrasi' : 'profil');
   document.getElementById('settings-modal').classList.remove('hidden');
-  if (focusStrava) {
-    setTimeout(() => document.getElementById('strava-settings-section')?.scrollIntoView({ behavior: 'smooth' }), 60);
-  }
 }
 document.getElementById('btn-settings-side').addEventListener('click', () => openSettings(false));
 document.getElementById('btn-settings-top').addEventListener('click', () => openSettings(false));
