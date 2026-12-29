@@ -496,6 +496,27 @@ def api_dashboard():
     run_rows = db.execute(
         "SELECT * FROM runs WHERE user_id = ? ORDER BY run_date DESC, id DESC", (uid,)
     ).fetchall()
+
+    # Self-heal legacy saved GPX runs whose moving_time included pause gaps (e.g. old parser)
+    healed_any = False
+    for r in run_rows:
+        if r["strava_gpx_xml"] and r["elapsed_time_s"] and r["elapsed_time_s"] >= 300 and r["moving_time_s"] >= r["elapsed_time_s"] - 3:
+            try:
+                re_p = parse_and_convert_gpx(r["strava_gpx_xml"], r["raw_gpx_filename"] or "run.gpx", max_hr_ref=u.get("max_hr") or 195)
+                if re_p["moving_time_s"] < r["moving_time_s"] - 10:
+                    db.execute(
+                        "UPDATE runs SET moving_time_s = ?, avg_pace_s = ?, splits_json = ? WHERE id = ?",
+                        (re_p["moving_time_s"], re_p["avg_pace_s"], json.dumps(re_p["splits"]), r["id"]),
+                    )
+                    healed_any = True
+            except Exception:
+                pass
+    if healed_any:
+        db.commit()
+        run_rows = db.execute(
+            "SELECT * FROM runs WHERE user_id = ? ORDER BY run_date DESC, id DESC", (uid,)
+        ).fetchall()
+
     runs = [serialize_run_summary(r) for r in run_rows]
 
     log_rows = db.execute(

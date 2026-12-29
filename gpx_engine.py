@@ -154,12 +154,12 @@ def parse_and_convert_gpx(raw_text: str, filename: str = "run.gpx", max_hr_ref: 
         if is_pause_gap:
             km_pause_s += dt
 
-        # Rolling 6-second window; automatically discard watch pause gaps (>15s) just like Strava
+        # Rolling 6-second window calibrated to Strava Run moving threshold (~0.80 m/s)
+        # Automatically discards watch pause gaps (>15s) and standing/very slow stops
         w_start = max(1, i - 5)
         w_dist = sum(step_dists[w_start:i + 1])
         w_dt = sum(step_dts[w_start:i + 1])
-        cad_now = p_cur.get("cad_spm") or 0
-        if not is_pause_gap and ((w_dt > 0 and (w_dist / w_dt) >= 0.55) or cad_now >= 70):
+        if not is_pause_gap and w_dt > 0 and (w_dist / w_dt) >= 0.80:
             moving_time_s += dt
 
         if smoothed_ele[i] is not None and smoothed_ele[i - 1] is not None:
