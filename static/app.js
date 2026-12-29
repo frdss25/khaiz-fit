@@ -492,30 +492,45 @@ function renderOverview() {
   const wCur = kpis.latest_weight ?? 75;
   const wTarget = user.target_weight_kg || 68;
 
-  // 1. Hero Midnight Navy Glass Card
+  // 1. Hero Midnight Navy Glass Card with 60fps Minimalist Runner + ECG Pulse + Odometer
   const heroEl = document.getElementById('overview-hero-card');
   if (heroEl) {
     const recDot = rec.status === 'high' ? 'dot-coral' : (rec.status === 'moderate' ? 'dot-amber' : 'dot-mint');
     if (featured_run) {
+      const hrDur = featured_run.avg_hr ? Math.max(1.6, Math.min(3.2, 400 / featured_run.avg_hr)).toFixed(2) : '2.6';
       heroEl.innerHTML = `
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;">
-          <div style="min-width:0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+          <div style="min-width:0;flex:1;">
             <div class="hero-kicker">
               <span class="hero-rec-pill"><span class="dot ${recDot}"></span>${rec.label}</span>
               <span>${featured_run.run_date}</span>
             </div>
-            <div class="hero-big mono">${featured_run.distance_km.toFixed(2)} <span>km &middot; ${fmtPace(featured_run.avg_pace_s)}</span></div>
+            <div class="hero-big mono"><span id="hero-dist-odo">${featured_run.distance_km.toFixed(2)}</span> <span>km &middot; ${fmtPace(featured_run.avg_pace_s)}</span></div>
             <div class="hero-sub">
               <span>${featured_run.avg_hr ? `HR ${featured_run.avg_hr} bpm` : featured_run.source}</span>
               <span style="opacity:0.45;">&bull;</span>
               <span>Total ${kpis.total_km.toFixed(1)} km (${kpis.total_runs} sesi)</span>
             </div>
           </div>
-          <div class="hero-arrow" aria-hidden="true">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
-          </div>
+          <canvas id="hero-runner-canvas" class="hero-runner-canvas" width="96" height="96" aria-hidden="true"></canvas>
+        </div>
+        <div class="hero-ecg-row">
+          <svg viewBox="0 0 220 24" style="width:168px;height:22px;overflow:visible;" aria-hidden="true">
+            <path d="M0 13 L52 13 L60 13 L66 4 L72 21 L78 9 L84 13 L142 13 L150 13 L156 5 L162 20 L168 10 L174 13 L220 13"
+                  fill="none" stroke="rgba(186,214,255,0.24)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path class="ecg-trace" style="animation-duration:${hrDur}s;" d="M0 13 L52 13 L60 13 L66 4 L72 21 L78 9 L84 13 L142 13 L150 13 L156 5 L162 20 L168 10 L174 13 L220 13"
+                  fill="none" stroke="#93C5FD" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span style="display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:rgba(240,247,255,0.88);">
+            Analitik Lari
+            <span class="hero-arrow" style="width:28px;height:28px;" aria-hidden="true">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+            </span>
+          </span>
         </div>
       `;
+      startHeroRunner(featured_run.run_cadence || featured_run.avg_cadence || 156);
+      animateOdometer('hero-dist-odo', featured_run.distance_km, 2);
     } else {
       heroEl.innerHTML = `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;">
@@ -524,9 +539,10 @@ function renderOverview() {
             <div class="hero-big">Siap Mulai Lari</div>
             <div class="hero-sub">Upload file GPX dari Aolon Navi R5 untuk mulai analitik lengkap.</div>
           </div>
-          <div class="hero-arrow">&rarr;</div>
+          <canvas id="hero-runner-canvas" class="hero-runner-canvas" width="96" height="96" aria-hidden="true"></canvas>
         </div>
       `;
+      startHeroRunner(155);
     }
   }
 
@@ -820,7 +836,10 @@ function renderRunDetail() {
       <div>
         <div class="card-head" style="margin-bottom:8px;">
           <div class="card-title">Peta Rute GPS</div>
-          <button id="btn-route-mode" class="btn btn-sm" onclick="toggleRoute3D()">${ICONS.cube3d} ${APP.routeMode3D ? 'Mode 3D' : 'Mode 2D'}</button>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn btn-sm btn-primary" onclick="replayDetailRoute()">&#9654; Putar Rute</button>
+            <button id="btn-route-mode" class="btn btn-sm" onclick="toggleRoute3D()">${ICONS.cube3d} ${APP.routeMode3D ? 'Mode 3D' : 'Mode 2D'}</button>
+          </div>
         </div>
         <div class="stage-well"><canvas id="detail-route-canvas" height="225"></canvas></div>
       </div>
@@ -1367,6 +1386,7 @@ function completeActiveSet(exId, setNum) {
   const allExDone = plan.exercises.every((e) => (APP.workoutState.completed_sets[e.id] || []).length >= e.sets);
   if (allExDone) {
     playBeep();
+    launchCelebrationSparkle();
     PLAYER.stepIdx = plan.exercises.length;
     renderGuidedPlayer();
     return;
@@ -1886,6 +1906,7 @@ function renderNutritionSection() {
 }
 
 async function addMealEntry(meal_name, calories, protein_g) {
+  const prevProt = APP.dashboard?.nutrition_today?.total_protein || 0;
   try {
     await api('/api/meals', {
       method: 'POST',
@@ -1899,6 +1920,11 @@ async function addMealEntry(meal_name, calories, protein_g) {
     });
     toast(`${meal_name} dicatat (+${calories} kkal).`);
     await loadDashboard();
+    const newProt = APP.dashboard?.nutrition_today?.total_protein || 0;
+    if (prevProt < 100 && newProt >= 100) {
+      launchCelebrationSparkle();
+      toast('Target Protein harian tercapai! Mantap!');
+    }
   } catch (err) {
     toast(err.message);
   }
@@ -2147,10 +2173,13 @@ function setupCanvas(id) {
   return { ctx, w: rect.width, h };
 }
 
-function drawRouteMap(canvasId, points, eleSeries, mode3D = true) {
+function drawRouteMap(canvasId, points, eleSeries, mode3D = true, progress = 1, totalDistKm = null) {
   const s = setupCanvas(canvasId);
   if (!s || !points || points.length < 2) return;
   const { ctx, w, h } = s;
+  const clampedProg = Math.max(0.02, Math.min(1, progress));
+  const endIdx = Math.max(1, Math.round(clampedProg * (points.length - 1)));
+  const isReplaying = clampedProg < 0.999;
 
   const lats = points.map((p) => p[0]);
   const lons = points.map((p) => p[1]);
@@ -2178,13 +2207,11 @@ function drawRouteMap(canvasId, points, eleSeries, mode3D = true) {
     const availW = w - padX * 2;
     const availH = h - padTop - padBot;
 
-    // Normalize coordinates to [-0.5, 0.5]
     const norm = points.map((p) => [
       ((p[1] - minLon) * cosLat) / spanX - 0.5,
       (p[0] - minLat) / spanY - 0.5,
     ]);
 
-    // Project onto perspective-tilted plane (rotate 22deg Z + squash Y by 0.56)
     const ang = -0.36;
     const ca = Math.cos(ang), sa = Math.sin(ang);
     const tilt = 0.56;
@@ -2202,7 +2229,6 @@ function drawRouteMap(canvasId, points, eleSeries, mode3D = true) {
       return [cx + px * scale, cy - py * scale];
     };
 
-    // Draw 3D perspective glass floor grid (adaptive Light/Dark)
     const dark = isDarkTheme();
     ctx.save();
     ctx.strokeStyle = dark ? 'rgba(148, 184, 240, 0.14)' : 'rgba(20, 43, 82, 0.10)';
@@ -2224,9 +2250,22 @@ function drawRouteMap(canvasId, points, eleSeries, mode3D = true) {
     const maxLift = Math.min(34, h * 0.19);
     const elevPts = floorPts.map(([fx, fy], i) => [fx, fy - (8 + eleAt(i) * maxLift)]);
 
+    // Ghost outline when replaying
+    if (isReplaying) {
+      ctx.beginPath();
+      elevPts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+      ctx.strokeStyle = dark ? 'rgba(148,184,240,0.20)' : 'rgba(20,43,82,0.14)';
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+    }
+
     // Ground shadow cast directly below elevated route
     ctx.beginPath();
-    floorPts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+    for (let i = 0; i <= endIdx; i++) {
+      const [x, y] = floorPts[i];
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
     ctx.strokeStyle = dark ? 'rgba(0, 0, 0, 0.55)' : 'rgba(16, 38, 76, 0.18)';
     ctx.lineWidth = 5;
     ctx.lineCap = 'round';
@@ -2234,7 +2273,7 @@ function drawRouteMap(canvasId, points, eleSeries, mode3D = true) {
     ctx.stroke();
 
     // Translucent 3D elevation glass wall curtain
-    for (let i = 1; i < elevPts.length; i++) {
+    for (let i = 1; i <= endIdx; i++) {
       const [x0, y0] = elevPts[i - 1], [x1, y1] = elevPts[i];
       const [fx0, fy0] = floorPts[i - 1], [fx1, fy1] = floorPts[i];
       ctx.beginPath();
@@ -2252,18 +2291,23 @@ function drawRouteMap(canvasId, points, eleSeries, mode3D = true) {
     grad.addColorStop(1, dark ? '#fbbf24' : '#059669');
 
     ctx.beginPath();
-    elevPts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+    for (let i = 0; i <= endIdx; i++) {
+      const [x, y] = elevPts[i];
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
     ctx.strokeStyle = dark ? 'rgba(96, 165, 250, 0.28)' : 'rgba(37, 99, 235, 0.22)';
     ctx.lineWidth = 8;
     ctx.stroke();
 
     ctx.beginPath();
-    elevPts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+    for (let i = 0; i <= endIdx; i++) {
+      const [x, y] = elevPts[i];
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
     ctx.strokeStyle = grad;
     ctx.lineWidth = 2.8;
     ctx.stroke();
 
-    // 3D Start & Finish beacons
     const drawPin = (fPt, ePt, col, lbl) => {
       ctx.strokeStyle = col;
       ctx.lineWidth = 1.4;
@@ -2278,11 +2322,30 @@ function drawRouteMap(canvasId, points, eleSeries, mode3D = true) {
       ctx.fillText(lbl, ePt[0] + 8, ePt[1] + 3);
     };
     drawPin(floorPts[0], elevPts[0], '#059669', 'Start');
-    drawPin(floorPts[floorPts.length - 1], elevPts[elevPts.length - 1], '#fc4c02', 'Finish');
+
+    if (isReplaying) {
+      const [rx, ry] = elevPts[endIdx];
+      ctx.fillStyle = dark ? 'rgba(96,165,250,0.34)' : 'rgba(37,99,235,0.28)';
+      ctx.beginPath(); ctx.arc(rx, ry, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(rx, ry, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = dark ? '#60a5fa' : '#142b52';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      if (totalDistKm != null) {
+        const curKm = (totalDistKm * clampedProg).toFixed(2);
+        ctx.font = '700 12px -apple-system, sans-serif';
+        ctx.fillStyle = dark ? '#f5f9ff' : '#0f1f38';
+        ctx.textAlign = 'right';
+        ctx.fillText(`${curKm} / ${totalDistKm.toFixed(2)} km`, w - 12, 20);
+      }
+    } else {
+      drawPin(floorPts[floorPts.length - 1], elevPts[elevPts.length - 1], '#fc4c02', 'Finish');
+    }
     return;
   }
 
-  // Clean 2D Top-Down Mode (adaptive Light/Dark)
+  // Clean 2D Top-Down Mode (adaptive Light/Dark + live replay)
   const dark2d = isDarkTheme();
   const pad = 22;
   const scale = Math.min((w - 2 * pad) / spanX, (h - 2 * pad) / spanY);
@@ -2298,8 +2361,19 @@ function drawRouteMap(canvasId, points, eleSeries, mode3D = true) {
   for (let gx = 36; gx < w; gx += 36) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke(); }
   for (let gy = 36; gy < h; gy += 36) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke(); }
 
+  if (isReplaying) {
+    ctx.beginPath();
+    xy.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+    ctx.strokeStyle = dark2d ? 'rgba(148,184,240,0.20)' : 'rgba(20,43,82,0.14)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
   ctx.beginPath();
-  xy.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+  for (let i = 0; i <= endIdx; i++) {
+    const [x, y] = xy[i];
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
   ctx.strokeStyle = dark2d ? 'rgba(96,165,250,0.28)' : 'rgba(37,99,235,0.20)';
   ctx.lineWidth = 8;
   ctx.lineCap = 'round';
@@ -2307,13 +2381,191 @@ function drawRouteMap(canvasId, points, eleSeries, mode3D = true) {
   ctx.stroke();
 
   ctx.beginPath();
-  xy.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+  for (let i = 0; i <= endIdx; i++) {
+    const [x, y] = xy[i];
+    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+  }
   ctx.strokeStyle = dark2d ? '#60a5fa' : '#142b52';
   ctx.lineWidth = 2.8;
   ctx.stroke();
 
   ctx.fillStyle = '#059669'; ctx.beginPath(); ctx.arc(xy[0][0], xy[0][1], 5, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#fc4c02'; ctx.beginPath(); ctx.arc(xy[xy.length - 1][0], xy[xy.length - 1][1], 5, 0, Math.PI * 2); ctx.fill();
+  if (isReplaying) {
+    const [rx, ry] = xy[endIdx];
+    ctx.fillStyle = dark2d ? 'rgba(96,165,250,0.34)' : 'rgba(37,99,235,0.28)';
+    ctx.beginPath(); ctx.arc(rx, ry, 11, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(rx, ry, 4.5, 0, Math.PI * 2); ctx.fill();
+    if (totalDistKm != null) {
+      ctx.font = '700 12px -apple-system, sans-serif';
+      ctx.fillStyle = dark2d ? '#f5f9ff' : '#0f1f38';
+      ctx.textAlign = 'right';
+      ctx.fillText(`${(totalDistKm * clampedProg).toFixed(2)} / ${totalDistKm.toFixed(2)} km`, w - 12, 20);
+    }
+  } else {
+    ctx.fillStyle = '#fc4c02'; ctx.beginPath(); ctx.arc(xy[xy.length - 1][0], xy[xy.length - 1][1], 5, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+// ==================== LUXURY 60FPS ANIMATION ENGINE (RUNNER + REPLAY + ODOMETER + SPARKLE) ====================
+let _heroRunnerRaf = null;
+let _heroRunnerPhase = 0;
+function startHeroRunner(cadenceSpm = 156) {
+  if (_heroRunnerRaf) cancelAnimationFrame(_heroRunnerRaf);
+  const speed = Math.max(0.10, Math.min(0.18, (cadenceSpm / 156) * 0.135));
+  function loop() {
+    const cv = document.getElementById('hero-runner-canvas');
+    if (!cv || document.hidden || APP.activeTab !== 'overview') {
+      _heroRunnerRaf = requestAnimationFrame(loop);
+      return;
+    }
+    const ctx = cv.getContext('2d');
+    const w = cv.width, h = cv.height;
+    ctx.clearRect(0, 0, w, h);
+
+    // Subtle gliding track dash
+    ctx.save();
+    ctx.strokeStyle = 'rgba(191, 219, 254, 0.30)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([8, 8]);
+    ctx.lineDashOffset = (_heroRunnerPhase * 18) % 16;
+    ctx.beginPath(); ctx.moveTo(12, 84); ctx.lineTo(86, 84); ctx.stroke();
+    ctx.restore();
+
+    const bounce = Math.abs(Math.sin(_heroRunnerPhase)) * -4.2;
+    const hipX = 45, hipY = 51 + bounce;
+    const lean = 0.24;
+    const shX = hipX + Math.sin(lean) * 20;
+    const shY = hipY - Math.cos(lean) * 20;
+
+    const limb = (ax, ay, bx, by, cx, cy, col, lw) => {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = lw;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.lineTo(cx, cy); ctx.stroke();
+    };
+    const leg = (ph) => {
+      const ta = Math.sin(ph) * 0.72 + 0.14;
+      const kb = Math.max(0.15, (Math.cos(ph - 0.5) + 0.85) * 0.65);
+      const kx = hipX + Math.sin(ta) * 16, ky = hipY + Math.cos(ta) * 16;
+      const sa = ta - kb;
+      return [kx, ky, kx + Math.sin(sa) * 15, ky + Math.cos(sa) * 15];
+    };
+    const arm = (ph) => {
+      const ua = Math.sin(ph) * 0.72 - 0.05;
+      const ex = shX + Math.sin(ua) * 11, ey = shY + Math.cos(ua) * 11;
+      const fa = ua + 1.25;
+      return [ex, ey, ex + Math.sin(fa) * 10, ey + Math.cos(fa) * 10];
+    };
+
+    const [bkx, bky, bfx, bfy] = leg(_heroRunnerPhase + Math.PI);
+    const [bex, bey, bhx, bhy] = arm(_heroRunnerPhase);
+    limb(hipX, hipY, bkx, bky, bfx, bfy, 'rgba(191,219,254,0.40)', 5.2);
+    limb(shX, shY, bex, bey, bhx, bhy, 'rgba(191,219,254,0.38)', 4.2);
+
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 6.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(hipX, hipY); ctx.lineTo(shX, shY); ctx.stroke();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath(); ctx.arc(shX + 3, shY - 9.5, 6, 0, Math.PI * 2); ctx.fill();
+
+    const [fkx, fky, ffx, ffy] = leg(_heroRunnerPhase);
+    const [fex, fey, fhx, fhy] = arm(_heroRunnerPhase + Math.PI);
+    limb(hipX, hipY, fkx, fky, ffx, ffy, '#FFFFFF', 5.5);
+    limb(shX, shY, fex, fey, fhx, fhy, '#E0EEFF', 4.5);
+
+    _heroRunnerPhase += speed;
+    _heroRunnerRaf = requestAnimationFrame(loop);
+  }
+  _heroRunnerRaf = requestAnimationFrame(loop);
+}
+
+function animateOdometer(elId, targetVal, decimals = 2) {
+  const el = document.getElementById(elId);
+  if (!el || isNaN(targetVal)) return;
+  const t0 = performance.now();
+  function step(now) {
+    const p = Math.min(1, (now - t0) / 750);
+    const eased = 1 - Math.pow(1 - p, 3);
+    el.textContent = (targetVal * eased).toFixed(decimals);
+    if (p < 1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+let _routeReplayRaf = null;
+function playRouteReplay(canvasId, runObj, mode3D = true) {
+  if (!runObj || !runObj.route_points || runObj.route_points.length < 3) return;
+  if (_routeReplayRaf) cancelAnimationFrame(_routeReplayRaf);
+  const durMs = 3400;
+  const t0 = performance.now();
+  function frame(now) {
+    const p = Math.min(1, (now - t0) / durMs);
+    const eased = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+    drawRouteMap(canvasId, runObj.route_points, runObj.ele_series, mode3D, eased, runObj.distance_km);
+    if (p < 1) {
+      _routeReplayRaf = requestAnimationFrame(frame);
+    } else {
+      _routeReplayRaf = null;
+      drawRouteMap(canvasId, runObj.route_points, runObj.ele_series, mode3D, 1, runObj.distance_km);
+    }
+  }
+  _routeReplayRaf = requestAnimationFrame(frame);
+}
+function replayOverviewRoute() {
+  if (APP.dashboard?.featured_run) playRouteReplay('ov-route-canvas', APP.dashboard.featured_run, true);
+}
+function replayDetailRoute() {
+  if (APP.selectedRunDetail) playRouteReplay('detail-route-canvas', APP.selectedRunDetail, APP.routeMode3D);
+}
+window.replayOverviewRoute = replayOverviewRoute;
+window.replayDetailRoute = replayDetailRoute;
+
+function launchCelebrationSparkle() {
+  const cv = document.getElementById('sparkle-canvas');
+  if (!cv) return;
+  cv.classList.remove('hidden');
+  cv.width = window.innerWidth;
+  cv.height = window.innerHeight;
+  const ctx = cv.getContext('2d');
+  const colors = ['#60A5FA', '#34D399', '#FFFFFF', '#93C5FD', '#FBBF24'];
+  const parts = Array.from({ length: 42 }, () => {
+    const ang = -Math.PI / 2 + (Math.random() - 0.5) * 1.4;
+    const spd = 4 + Math.random() * 8;
+    return {
+      x: cv.width / 2 + (Math.random() - 0.5) * 120,
+      y: cv.height * 0.62,
+      vx: Math.cos(ang) * spd,
+      vy: Math.sin(ang) * spd - 2,
+      r: 2.5 + Math.random() * 3.5,
+      col: colors[Math.floor(Math.random() * colors.length)],
+      life: 1,
+    };
+  });
+  function tick() {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    let alive = false;
+    for (const p of parts) {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.22;
+      p.life -= 0.018;
+      if (p.life > 0) {
+        alive = true;
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.col;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+    if (alive) requestAnimationFrame(tick);
+    else cv.classList.add('hidden');
+  }
+  requestAnimationFrame(tick);
 }
 
 function drawLineChart(canvasId, series, opts = {}) {

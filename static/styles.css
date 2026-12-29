@@ -1086,10 +1086,56 @@ tr:last-child td { border-bottom: none; }
   margin-top: 8px;
 }
 .progress-fill {
+  position: relative;
   height: 100%;
   border-radius: var(--radius-pill);
   background: linear-gradient(90deg, var(--navy-mid), var(--mint));
-  transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  overflow: hidden;
+}
+.progress-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.48), transparent);
+  transform: translateX(-100%);
+  animation: barShimmer 2.8s ease-in-out infinite;
+}
+@keyframes barShimmer {
+  0%   { transform: translateX(-120%); }
+  60%  { transform: translateX(140%); }
+  100% { transform: translateX(140%); }
+}
+
+/* Hero Minimalist 60fps Runner + Live ECG Pulse */
+.hero-runner-canvas {
+  width: 78px;
+  height: 78px;
+  flex-shrink: 0;
+  display: block;
+}
+.hero-ecg-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 11px;
+  padding-top: 9px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+@keyframes ecgGlide {
+  from { stroke-dashoffset: 240; }
+  to   { stroke-dashoffset: 0; }
+}
+.ecg-trace {
+  stroke-dasharray: 240;
+  animation: ecgGlide 2.6s linear infinite;
+}
+#sparkle-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
 }
 
 .warmup-box {
