@@ -621,7 +621,20 @@
           <svg class="icon icon-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
-      <p class="muted" style="font-size:12px;margin:0 0 14px;">Buat nyalain Heatmap &amp; bonus kalori harian tanpa perlu pakai smartwatch (misal futsal, badminton, jalan cepat).</p>
+      <p class="muted" style="font-size:12px;margin:0 0 12px;">Catat futsal / olahraga indoor ke Heatmap &amp; langsung lempar ke Strava. Bisa scan gambar ringkasan Aolon otomatis atau isi manual.</p>
+
+      <!-- 1-Tap Scan Gambar Ringkasan Aolon -->
+      <div class="glass-well soft" style="padding:11px 13px;margin-bottom:13px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+        <div style="min-width:0;">
+          <div style="font-weight:700;font-size:12.5px;color:var(--text-strong);">Scan Gambar Aolon (Auto ke Strava)</div>
+          <div id="act-img-status" class="muted" style="font-size:11px;margin-top:2px;">Otomatis baca durasi, kalori &amp; HR dari share gambar Aolon.</div>
+        </div>
+        <label class="btn btn-coral btn-sm" style="flex-shrink:0;cursor:pointer;margin:0;">
+          Pilih Gambar
+          <input id="act-img-input" type="file" accept="image/*" style="display:none;" />
+        </label>
+      </div>
+
       <form id="activity-form">
         <div class="grid-2" style="gap:10px;">
           <div class="field">
@@ -641,7 +654,7 @@
           </div>
           <div class="field">
             <label for="act-dur">Durasi (Menit)</label>
-            <input id="act-dur" type="number" min="10" max="240" value="60" required />
+            <input id="act-dur" type="number" min="5" max="360" value="60" required />
           </div>
           <div class="field">
             <label for="act-int">Intensitas</label>
@@ -652,11 +665,35 @@
             </select>
           </div>
         </div>
+        <div class="grid-3" style="gap:8px;">
+          <div class="field">
+            <label for="act-cal">Kalori (Opsional)</label>
+            <input id="act-cal" type="number" min="0" max="4500" placeholder="Auto" />
+          </div>
+          <div class="field">
+            <label for="act-avghr">Avg HR (bpm)</label>
+            <input id="act-avghr" type="number" min="50" max="220" placeholder="120" />
+          </div>
+          <div class="field">
+            <label for="act-maxhr">Max HR (bpm)</label>
+            <input id="act-maxhr" type="number" min="60" max="230" placeholder="177" />
+          </div>
+        </div>
         <div class="field">
           <label for="act-notes">Catatan (Opsional)</label>
           <input id="act-notes" type="text" placeholder="Contoh: main 1 jam, kaki aman" />
         </div>
-        <button type="submit" class="btn btn-primary btn-full">Simpan ke Heatmap</button>
+        <div class="settings-row" style="margin-bottom:12px;">
+          <div>
+            <div style="font-weight:600;font-size:12.5px;color:var(--text-strong);">Sekalian kirim ke Strava</div>
+            <div class="muted" style="font-size:11px;">Kirim data durasi, kalori &amp; HR ke Strava</div>
+          </div>
+          <label class="ios-switch">
+            <input id="act-push-strava" type="checkbox" checked />
+            <span class="ios-slider"></span>
+          </label>
+        </div>
+        <button type="submit" class="btn btn-primary btn-full">Simpan Aktivitas</button>
       </form>
     </div>
   </div>
@@ -768,7 +805,7 @@
             <span class="tag tag-azure">iPhone</span>
           </div>
           <div class="muted" style="font-size:11.5px;line-height:1.45;">
-            URL rahasia untuk Pintasan Share Sheet iPhone (jangan dibagikan).
+            URL rahasia untuk Pintasan Share Sheet iPhone — mendukung <strong>file .gpx (lari)</strong> sekaligus <strong>gambar ringkasan Aolon (futsal/indoor)</strong> langsung ke Khaiz Fit &amp; Strava.
           </div>
           <input id="shortcut-url-input" type="text" readonly class="mono" style="font-size:11px;" />
           <div style="display:flex;gap:8px;">
@@ -951,6 +988,6 @@
   <canvas id="sparkle-canvas" class="hidden" aria-hidden="true"></canvas>
   <div id="toast" class="toast hidden"></div>
 
-  <script src="/static/app.js?v=18"></script>
+  <script src="/static/app.js?v=19"></script>
 </body>
 </html>

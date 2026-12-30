@@ -158,6 +158,11 @@ def init_schema(db: DBWrapper):
             duration_min INTEGER NOT NULL DEFAULT 45,
             intensity TEXT NOT NULL DEFAULT 'Sedang',
             calories INTEGER NOT NULL DEFAULT 0,
+            avg_hr INTEGER,
+            max_hr INTEGER,
+            start_time_iso TEXT,
+            source TEXT DEFAULT 'Manual',
+            strava_activity_id TEXT,
             notes TEXT DEFAULT '',
             created_at TEXT NOT NULL
         )
@@ -169,6 +174,11 @@ def init_schema(db: DBWrapper):
     # Non-destructive column migrations for both PostgreSQL and SQLite
     if db.is_pg:
         db.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS shortcut_token TEXT")
+        db.execute("ALTER TABLE activity_logs ADD COLUMN IF NOT EXISTS avg_hr INTEGER")
+        db.execute("ALTER TABLE activity_logs ADD COLUMN IF NOT EXISTS max_hr INTEGER")
+        db.execute("ALTER TABLE activity_logs ADD COLUMN IF NOT EXISTS start_time_iso TEXT")
+        db.execute("ALTER TABLE activity_logs ADD COLUMN IF NOT EXISTS source TEXT DEFAULT 'Manual'")
+        db.execute("ALTER TABLE activity_logs ADD COLUMN IF NOT EXISTS strava_activity_id TEXT")
     else:
         user_cols = {r[1] for r in db.execute("PRAGMA table_info(users)").fetchall()}
         for col, ddl in [
@@ -187,5 +197,16 @@ def init_schema(db: DBWrapper):
         run_cols = {r[1] for r in db.execute("PRAGMA table_info(runs)").fetchall()}
         if "strava_activity_id" not in run_cols:
             db.execute("ALTER TABLE runs ADD COLUMN strava_activity_id TEXT")
+
+        act_cols = {r[1] for r in db.execute("PRAGMA table_info(activity_logs)").fetchall()}
+        for col, ddl in [
+            ("avg_hr", "INTEGER"),
+            ("max_hr", "INTEGER"),
+            ("start_time_iso", "TEXT"),
+            ("source", "TEXT DEFAULT 'Manual'"),
+            ("strava_activity_id", "TEXT"),
+        ]:
+            if col not in act_cols:
+                db.execute(f"ALTER TABLE activity_logs ADD COLUMN {col} {ddl}")
 
     db.commit()

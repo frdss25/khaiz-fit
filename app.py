@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import json
 import os
 import re
@@ -23,6 +25,11 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from db_layer import DBWrapper, IS_POSTGRES, init_schema
 from gpx_engine import parse_and_convert_gpx
+from aolon_image_engine import (
+    build_indoor_tcx_xml,
+    is_image_payload,
+    parse_aolon_summary_image,
+)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE_DIR, "data")
@@ -389,6 +396,273 @@ def push_run_to_strava(db: DBWrapper, uid: int, run_row):
     }
 
 
+ACTIVITY_TO_STRAVA_SPORT = {
+    "Futsal": "Soccer",
+    "Sepak Bola": "Soccer",
+    "Badminton": "Badminton",
+    "Bersepeda": "Ride",
+    "Jalan Cepat": "Walk",
+    "Lainnya": "Workout",
+}
+
+
+def push_activity_to_strava(
+    db: DBWrapper,
+    uid: int,
+    act_row,
+    hr_series=None,
+    strava_sport_override: str | None = None,
+    duration_s_override: int | None = None,
+    max_polls: int = 3,
+):
+    """
+    Push an indoor/non-GPS activity (e.g. Futsal from Aolon image or manual entry) to Strava.
+    Primary path: indoor Garmin TCX v2 upload with Calories + HeartRateBpm trackpoints so
+    Strava displays full HR graph, Avg/Max HR, and Calories.
+    Fallback path: Strava manual POST /api/v3/activities if TCX is rejected.
+    """
+    token = ensure_strava_access_token(db, uid)
+    act = dict(act_row)
+    act_type = act.get("activity_type") or "Futsal"
+    strava_sport = strava_sport_override or ACTIVITY_TO_STRAVA_SPORT.get(act_type, "Workout")
+    duration_min = int(act.get("duration_min") or 45)
+    duration_s = int(duration_s_override or (duration_min * 60))
+    calories = int(act.get("calories") or round(duration_min * 7.0))
+    avg_hr = act.get("avg_hr")
+    max_hr = act.get("max_hr")
+    log_date = act.get("log_date") or datetime.now(WIB).strftime("%Y-%m-%d")
+
+    start_time_iso = (act.get("start_time_iso") or "").strip()
+    if not start_time_iso:
+        # Default to 19:00 WIB (12:00 UTC) on log_date if start time wasn't provided
+        start_time_iso = f"{log_date}T12:00:00Z"
+
+    title = f"{act_type} (Aolon)" if act.get("source") == "Aolon Image" else act_type
+    hr_note = f" · HR {avg_hr}/{max_hr or avg_hr} bpm" if avg_hr else ""
+    extra_notes = f" · {act['notes']}" if act.get("notes") else ""
+    description = f"{act_type} {duration_min} mnt · {calories} kkal{hr_note}{extra_notes} · Synced via Khaiz Fit"
+
+    tcx_xml = build_indoor_tcx_xml(
+        title=title,
+        start_time_iso=start_time_iso,
+        duration_s=duration_s,
+        calories=calories,
+        avg_hr=avg_hr,
+        max_hr=max_hr,
+        hr_series=hr_series,
+        strava_sport_type=strava_sport,
+    )
+    safe_name = "".join(c if c.isalnum() or c in ("-", "_") else "_" for c in act_type).strip("_") or "Activity"
+    filename = f"{log_date}_{safe_name}.tcx"
+
+    up_resp = requests.post(
+        "https://www.strava.com/api/v3/uploads",
+        headers={"Authorization": f"Bearer {token}"},
+        files={"file": (filename, tcx_xml.encode("utf-8"), "application/vnd.garmin.tcx+xml")},
+        data={
+            "data_type": "tcx",
+            "name": title,
+            "sport_type": strava_sport,
+            "description": description,
+            "trainer": "1",
+        },
+        timeout=25,
+    )
+
+    activity_id = None
+    err_msg = None
+    upload_id = None
+
+    if up_resp.ok:
+        up_data = up_resp.json()
+        upload_id = up_data.get("id")
+        activity_id = up_data.get("activity_id")
+        err_msg = up_data.get("error")
+
+        for _ in range(max_polls):
+            if activity_id or err_msg or not upload_id:
+                break
+            time.sleep(1.2)
+            st = requests.get(
+                f"https://www.strava.com/api/v3/uploads/{upload_id}",
+                headers={"Authorization": f"Bearer {token}"},
+                timeout=10,
+            )
+            if st.ok:
+                sdata = st.json()
+                activity_id = sdata.get("activity_id")
+                err_msg = sdata.get("error")
+    else:
+        err_msg = f"HTTP {up_resp.status_code}: {up_resp.text[:160]}"
+
+    if err_msg:
+        m = re.search(r"duplicate of activity (\d+)", err_msg, re.IGNORECASE)
+        if m:
+            dup_id = m.group(1)
+            db.execute("UPDATE activity_logs SET strava_activity_id=? WHERE id=?", (dup_id, act["id"]))
+            db.commit()
+            return {
+                "ok": True,
+                "duplicate": True,
+                "activity_id": dup_id,
+                "url": f"https://www.strava.com/activities/{dup_id}",
+                "message": f"Aktivitas ini sudah ada di Strava (ID {dup_id}). Link sudah ditautkan!",
+            }
+        # Fallback to manual Strava activity creation so upload still succeeds
+        try:
+            start_dt_utc = datetime.strptime(start_time_iso, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+            start_local_iso = start_dt_utc.astimezone(WIB).strftime("%Y-%m-%dT%H:%M:%SZ")
+        except Exception:
+            start_local_iso = f"{log_date}T19:00:00Z"
+
+        man_resp = requests.post(
+            "https://www.strava.com/api/v3/activities",
+            headers={"Authorization": f"Bearer {token}"},
+            data={
+                "name": title,
+                "sport_type": strava_sport,
+                "start_date_local": start_local_iso,
+                "elapsed_time": duration_s,
+                "description": description,
+                "trainer": 1,
+            },
+            timeout=15,
+        )
+        if not man_resp.ok:
+            raise RuntimeError(f"Strava gagal (TCX: {err_msg}; Manual: HTTP {man_resp.status_code})")
+        mdata = man_resp.json()
+        aid_str = str(mdata.get("id"))
+        db.execute("UPDATE activity_logs SET strava_activity_id=? WHERE id=?", (aid_str, act["id"]))
+        db.commit()
+        return {
+            "ok": True,
+            "activity_id": aid_str,
+            "url": f"https://www.strava.com/activities/{aid_str}",
+            "message": f"Berhasil terkirim ke Strava sebagai {strava_sport}!",
+        }
+
+    if activity_id:
+        aid_str = str(activity_id)
+        # Ensure exact sport_type (e.g. Soccer) & title after TCX processing
+        try:
+            requests.put(
+                f"https://www.strava.com/api/v3/activities/{aid_str}",
+                headers={"Authorization": f"Bearer {token}"},
+                json={"name": title, "sport_type": strava_sport, "description": description},
+                timeout=8,
+            )
+        except Exception:
+            pass
+        db.execute("UPDATE activity_logs SET strava_activity_id=? WHERE id=?", (aid_str, act["id"]))
+        db.commit()
+        return {
+            "ok": True,
+            "activity_id": aid_str,
+            "url": f"https://www.strava.com/activities/{aid_str}",
+            "message": f"Berhasil terkirim ke Strava ({strava_sport}) lengkap dengan HR & Kalori!",
+        }
+
+    return {
+        "ok": True,
+        "pending": True,
+        "upload_id": upload_id,
+        "message": f"File {strava_sport} diterima Strava & sedang diproses — cek feed Strava dalam beberapa detik!",
+    }
+
+
+def save_parsed_aolon_image(db: DBWrapper, uid: int, parsed: dict, auto_push_strava: bool = True, max_polls: int = 3):
+    """Save parsed Aolon indoor workout image into activity_logs (deduped) and optionally push to Strava."""
+    now_iso = datetime.now(WIB).isoformat()
+    act_type = parsed["activity_type"]
+    log_date = parsed["log_date"]
+    duration_min = parsed["duration_min"]
+    calories = parsed["calories"]
+    avg_hr = parsed.get("avg_hr")
+    max_hr = parsed.get("max_hr")
+    intensity = parsed.get("intensity") or "Sedang"
+    start_time_iso = parsed.get("start_time_iso") or f"{log_date}T12:00:00Z"
+
+    note_parts = []
+    if avg_hr:
+        note_parts.append(f"HR {avg_hr}/{max_hr or avg_hr} bpm")
+    if parsed.get("raw_title") and parsed["raw_title"].lower() != act_type.lower():
+        note_parts.append(parsed["raw_title"])
+    notes = " · ".join(note_parts)
+
+    existing = db.execute(
+        """
+        SELECT * FROM activity_logs
+        WHERE user_id = ? AND log_date = ? AND activity_type = ? AND duration_min = ? AND calories = ?
+        ORDER BY id DESC LIMIT 1
+        """,
+        (uid, log_date, act_type, duration_min, calories),
+    ).fetchone()
+
+    duplicate_local = False
+    if existing:
+        duplicate_local = True
+        act_id = existing["id"]
+        db.execute(
+            """
+            UPDATE activity_logs
+            SET avg_hr = COALESCE(?, avg_hr),
+                max_hr = COALESCE(?, max_hr),
+                start_time_iso = COALESCE(?, start_time_iso),
+                source = 'Aolon Image',
+                notes = CASE WHEN notes = '' THEN ? ELSE notes END
+            WHERE id = ?
+            """,
+            (avg_hr, max_hr, start_time_iso, notes, act_id),
+        )
+        db.commit()
+    else:
+        act_id = db.insert_returning_id(
+            """
+            INSERT INTO activity_logs (
+                user_id, log_date, activity_type, duration_min, intensity, calories,
+                avg_hr, max_hr, start_time_iso, source, notes, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                uid, log_date, act_type, duration_min, intensity, calories,
+                avg_hr, max_hr, start_time_iso, "Aolon Image", notes, now_iso,
+            ),
+        )
+        db.commit()
+
+    act_row = db.execute("SELECT * FROM activity_logs WHERE id = ?", (act_id,)).fetchone()
+    strava_status = None
+    if auto_push_strava:
+        if act_row["strava_activity_id"]:
+            strava_status = {
+                "ok": True,
+                "duplicate": True,
+                "activity_id": act_row["strava_activity_id"],
+                "url": f"https://www.strava.com/activities/{act_row['strava_activity_id']}",
+                "message": "Sudah tersinkron ke Strava.",
+            }
+        else:
+            try:
+                strava_status = push_activity_to_strava(
+                    db,
+                    uid,
+                    act_row,
+                    hr_series=parsed.get("hr_series"),
+                    strava_sport_override=parsed.get("strava_sport_type"),
+                    duration_s_override=parsed.get("duration_s"),
+                    max_polls=max_polls,
+                )
+                act_row = db.execute("SELECT * FROM activity_logs WHERE id = ?", (act_id,)).fetchone()
+            except Exception as exc:
+                strava_status = {"ok": False, "error": str(exc)}
+
+    return {
+        "activity": dict(act_row),
+        "strava": strava_status,
+        "duplicate_local": duplicate_local,
+    }
+
+
 # ==================== ROUTES ====================
 @app.route("/favicon.ico")
 def favicon():
@@ -736,13 +1010,16 @@ def api_dashboard():
             "calories": r["calories"],
         })
     for a in activities[:8]:
+        a_hr = f" · HR {a['avg_hr']}/{a['max_hr'] or a['avg_hr']} bpm" if a.get("avg_hr") else ""
+        a_extra = f" · {a['notes']}" if (a.get("notes") and not a.get("avg_hr")) else ""
         timeline.append({
             "date": a["log_date"],
             "kind": "activity",
             "id": a["id"],
             "title": f"{a['activity_type']} ({a['intensity']})",
-            "meta": f"{a['duration_min']} menit" + (f" · {a['notes']}" if a["notes"] else ""),
+            "meta": f"{a['duration_min']} menit{a_hr}{a_extra}",
             "calories": a["calories"],
+            "strava_activity_id": a.get("strava_activity_id"),
         })
     timeline.sort(key=lambda x: x["date"], reverse=True)
     timeline = timeline[:8]
@@ -986,9 +1263,10 @@ def api_shortcut_upload_gpx(token):
     raw_bytes = b""
     filename = "aolon_shortcut.gpx"
     content_type = (request.content_type or "").lower()
+    file_ct = content_type
 
     # IMPORTANT: Read raw body with cache=True FIRST!
-    # Apple Shortcuts often sends Request Body = File for .gpx with
+    # Apple Shortcuts often sends Request Body = File for .gpx or images with
     # Content-Type: application/x-www-form-urlencoded; touching request.files
     # before get_data(cache=True) causes Werkzeug to drain wsgi.input into
     # request.form and makes request.get_data() return b""!
@@ -999,10 +1277,12 @@ def api_shortcut_upload_gpx(token):
             f = request.files["file"]
             raw_bytes = f.read()
             filename = f.filename or filename
+            file_ct = (f.mimetype or content_type).lower()
         elif request.files:
             f = next(iter(request.files.values()))
             raw_bytes = f.read()
             filename = f.filename or filename
+            file_ct = (f.mimetype or content_type).lower()
         elif request.form:
             for k, v in request.form.items():
                 cand = v if len(v) >= len(k) else k
@@ -1010,15 +1290,47 @@ def api_shortcut_upload_gpx(token):
                     raw_bytes = cand.encode("utf-8")
     else:
         raw_bytes = cached_raw
-        # Fallback if Shortcuts sent a form-encoded field containing GPX XML
-        if (not raw_bytes or (b"<gpx" not in raw_bytes and b"<trkpt" not in raw_bytes)) and request.form:
+        # Only try form-encoded fallback when raw_bytes is NOT an image and NOT GPX/ZIP
+        if (
+            not is_image_payload(raw_bytes, file_ct)
+            and raw_bytes[:2] != b"PK"
+            and (not raw_bytes or (b"<gpx" not in raw_bytes and b"<trkpt" not in raw_bytes))
+            and request.form
+        ):
             for k, v in request.form.items():
                 for piece in (v, k):
                     if piece and ("<gpx" in piece or "<trkpt" in piece):
                         raw_bytes = piece.encode("utf-8")
                         break
 
-    # Handle case where Aolon/iOS wraps GPX inside a ZIP archive
+    # ---- PATH A: Aolon Indoor Summary Image (Futsal / Pelatihan Terpadu / Badminton / dll) ----
+    if is_image_payload(raw_bytes, file_ct):
+        try:
+            parsed_img = parse_aolon_summary_image(raw_bytes)
+        except Exception as exc:
+            return Response(f"Gagal baca gambar Aolon: {exc}", status=400, mimetype="text/plain; charset=utf-8")
+
+        uid = u["id"]
+        should_push = bool(u["strava_auto_upload"] and u["strava_refresh_token"])
+        res = save_parsed_aolon_image(db, uid, parsed_img, auto_push_strava=should_push, max_polls=3)
+
+        hr_part = f" · HR {parsed_img['avg_hr']}/{parsed_img['max_hr']} bpm" if parsed_img.get("avg_hr") else ""
+        base_msg = f"{parsed_img['activity_type']} {parsed_img['duration_min']} mnt ({parsed_img['calories']} kkal{hr_part})"
+        st = res.get("strava")
+        if should_push and st:
+            if not st.get("ok"):
+                msg = f"{base_msg} tersimpan di Khaiz Fit (Strava gagal: {st.get('error')})"
+            elif st.get("duplicate"):
+                msg = f"{base_msg} tersimpan di Khaiz Fit (di Strava sudah ada, link ditautkan)."
+            elif st.get("activity_id"):
+                msg = f"{base_msg} tersimpan di Khaiz Fit & berhasil terkirim ke Strava!"
+            else:
+                msg = f"{base_msg} tersimpan di Khaiz Fit & sedang diproses di Strava!"
+        else:
+            msg = f"{base_msg} tersimpan di Khaiz Fit!"
+        return Response(msg, status=200, mimetype="text/plain; charset=utf-8")
+
+    # ---- PATH B: Aolon GPX / ZIP Outdoor Run ----
     if raw_bytes[:2] == b"PK":
         try:
             import io
@@ -1034,7 +1346,7 @@ def api_shortcut_upload_gpx(token):
     if not raw_bytes or len(raw_bytes) < 50:
         ct_short = (request.content_type or "none").split(";")[0]
         return Response(
-            f"File GPX kosong ({len(raw_bytes)}B, ct={ct_short}). Pastikan yang di-share file .gpx (bukan gambar/teks).",
+            f"File kosong ({len(raw_bytes)}B, ct={ct_short}). Bagikan file .gpx atau gambar ringkasan Aolon.",
             status=400,
             mimetype="text/plain; charset=utf-8",
         )
@@ -1255,23 +1567,83 @@ def api_add_activity():
         intensity = "Sedang"
     notes = (d.get("notes") or "").strip()
 
+    avg_hr = int(d["avg_hr"]) if d.get("avg_hr") not in (None, "") else None
+    max_hr = int(d["max_hr"]) if d.get("max_hr") not in (None, "") else None
+    start_time_iso = (d.get("start_time_iso") or "").strip() or None
+
     # Estimate calories if not provided (kcal/min based on ~75kg adult)
     cal_per_min = {"Ringan": 5.0, "Sedang": 7.5, "Tinggi": 10.0}.get(intensity, 7.5)
     if activity_type == "Jalan Cepat":
         cal_per_min *= 0.72
-    calories = int(d.get("calories") or round(duration_min * cal_per_min))
+    calories = int(d["calories"]) if d.get("calories") not in (None, "") else int(round(duration_min * cal_per_min))
     now_iso = datetime.now(WIB).isoformat()
 
     db = get_db()
     new_id = db.insert_returning_id(
         """
-        INSERT INTO activity_logs (user_id, log_date, activity_type, duration_min, intensity, calories, notes, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO activity_logs (
+            user_id, log_date, activity_type, duration_min, intensity, calories,
+            avg_hr, max_hr, start_time_iso, source, notes, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
-        (uid, log_date, activity_type, duration_min, intensity, calories, notes, now_iso),
+        (uid, log_date, activity_type, duration_min, intensity, calories, avg_hr, max_hr, start_time_iso, "Manual", notes, now_iso),
     )
     db.commit()
-    return jsonify({"ok": True, "id": new_id, "calories": calories})
+
+    strava_status = None
+    if d.get("push_strava"):
+        u_row = db.execute("SELECT strava_refresh_token FROM users WHERE id = ?", (uid,)).fetchone()
+        if u_row and u_row["strava_refresh_token"]:
+            act_row = db.execute("SELECT * FROM activity_logs WHERE id = ?", (new_id,)).fetchone()
+            try:
+                strava_status = push_activity_to_strava(db, uid, act_row, max_polls=3)
+            except Exception as exc:
+                strava_status = {"ok": False, "error": str(exc)}
+
+    return jsonify({"ok": True, "id": new_id, "calories": calories, "strava": strava_status})
+
+
+@app.route("/api/activities/upload-image", methods=["POST"])
+@login_required
+def api_upload_activity_image():
+    uid = session["user_id"]
+    if "file" not in request.files:
+        return jsonify({"error": "File gambar Aolon tidak ditemukan."}), 400
+    f = request.files["file"]
+    raw_bytes = f.read()
+    if not is_image_payload(raw_bytes, f.mimetype or ""):
+        return jsonify({"error": "File harus berupa gambar JPG/PNG dari ringkasan Aolon."}), 400
+
+    try:
+        parsed_img = parse_aolon_summary_image(raw_bytes)
+    except Exception as exc:
+        return jsonify({"error": f"Gagal baca gambar Aolon: {exc}"}), 400
+
+    db = get_db()
+    u_row = db.execute("SELECT strava_auto_upload, strava_refresh_token FROM users WHERE id = ?", (uid,)).fetchone()
+    should_push = bool(u_row and u_row["strava_refresh_token"] and request.form.get("push_strava", "1") != "0")
+    res = save_parsed_aolon_image(db, uid, parsed_img, auto_push_strava=should_push, max_polls=3)
+    return jsonify({
+        "ok": True,
+        "parsed": {k: v for k, v in parsed_img.items() if k not in ("hr_series", "ocr_preview")},
+        "activity": res["activity"],
+        "strava": res["strava"],
+    })
+
+
+@app.route("/api/activities/<int:act_id>/push-strava", methods=["POST"])
+@login_required
+def api_push_activity_strava(act_id):
+    uid = session["user_id"]
+    db = get_db()
+    row = db.execute("SELECT * FROM activity_logs WHERE id = ? AND user_id = ?", (act_id, uid)).fetchone()
+    if not row:
+        return jsonify({"error": "Aktivitas tidak ditemukan."}), 404
+    try:
+        result = push_activity_to_strava(db, uid, row, max_polls=4)
+        return jsonify(result)
+    except Exception as exc:
+        return jsonify({"error": str(exc)}), 400
 
 
 @app.route("/api/activities/<int:act_id>", methods=["DELETE"])

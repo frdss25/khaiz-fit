@@ -406,6 +406,10 @@ window.openQuickIG = openQuickIG;
 function openActivityModal() {
   const inp = document.getElementById('act-date');
   if (inp) inp.value = APP.dashboard?.today || new Date().toISOString().slice(0, 10);
+  const st = document.getElementById('act-img-status');
+  if (st) st.textContent = 'Otomatis baca durasi, kalori & HR dari share gambar Aolon.';
+  const chk = document.getElementById('act-push-strava');
+  if (chk) chk.checked = Boolean(APP.user?.strava_connected);
   document.getElementById('activity-modal').classList.remove('hidden');
 }
 window.openActivityModal = openActivityModal;
@@ -413,11 +417,45 @@ window.openActivityModal = openActivityModal;
 document.getElementById('btn-close-activity')?.addEventListener('click', () => {
   document.getElementById('activity-modal').classList.add('hidden');
 });
+document.getElementById('activity-modal')?.addEventListener('click', (e) => {
+  if (e.target === e.currentTarget) document.getElementById('activity-modal').classList.add('hidden');
+});
+
+document.getElementById('act-img-input')?.addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  if (!file) return;
+  const st = document.getElementById('act-img-status');
+  if (st) st.textContent = 'Memindai gambar Aolon & mengirim ke Strava...';
+  try {
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('push_strava', document.getElementById('act-push-strava')?.checked ? '1' : '0');
+    const res = await api('/api/activities/upload-image', { method: 'POST', body: fd });
+    const a = res.activity || {};
+    document.getElementById('activity-modal').classList.add('hidden');
+    let msg = `${a.activity_type || 'Aktivitas'} ${a.duration_min || 0} mnt (${a.calories || 0} kkal) tersimpan!`;
+    if (res.strava?.ok) {
+      msg += res.strava.duplicate ? ' · Link Strava ditautkan!' : ' · Terkirim ke Strava!';
+    } else if (res.strava && !res.strava.ok) {
+      msg += ` (Strava: ${res.strava.error})`;
+    }
+    toast(msg);
+    await loadDashboard();
+  } catch (err) {
+    if (st) st.textContent = `Gagal: ${err.message}`;
+    toast(err.message);
+  }
+});
 
 document.getElementById('activity-form')?.addEventListener('submit', async (e) => {
   e.preventDefault();
   try {
-    await api('/api/activities', {
+    const calRaw = document.getElementById('act-cal')?.value?.trim();
+    const avgHrRaw = document.getElementById('act-avghr')?.value?.trim();
+    const maxHrRaw = document.getElementById('act-maxhr')?.value?.trim();
+    const pushStrava = Boolean(document.getElementById('act-push-strava')?.checked);
+    const res = await api('/api/activities', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -425,17 +463,43 @@ document.getElementById('activity-form')?.addEventListener('submit', async (e) =
         activity_type: document.getElementById('act-type').value,
         duration_min: parseInt(document.getElementById('act-dur').value || '45', 10),
         intensity: document.getElementById('act-int').value,
+        calories: calRaw ? parseInt(calRaw, 10) : null,
+        avg_hr: avgHrRaw ? parseInt(avgHrRaw, 10) : null,
+        max_hr: maxHrRaw ? parseInt(maxHrRaw, 10) : null,
         notes: document.getElementById('act-notes').value.trim(),
+        push_strava: pushStrava,
       }),
     });
     document.getElementById('activity-modal').classList.add('hidden');
-    document.getElementById('act-notes').value = '';
-    toast('Aktivitas tersimpan & Heatmap diperbarui!');
+    ['act-notes', 'act-cal', 'act-avghr', 'act-maxhr'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.value = '';
+    });
+    if (res.strava?.ok) {
+      toast('Aktivitas tersimpan & berhasil dikirim ke Strava!');
+    } else if (res.strava && !res.strava.ok) {
+      toast(`Tersimpan di Khaiz Fit (Strava: ${res.strava.error})`);
+    } else {
+      toast('Aktivitas tersimpan & Heatmap diperbarui!');
+    }
     await loadDashboard();
   } catch (err) {
     toast(err.message);
   }
 });
+
+async function pushActivityToStrava(id, btn) {
+  if (btn) { btn.disabled = true; btn.textContent = '...'; }
+  try {
+    const res = await api(`/api/activities/${id}/push-strava`, { method: 'POST' });
+    toast(res.message || 'Terkirim ke Strava!');
+    await loadDashboard();
+  } catch (err) {
+    toast(err.message);
+    if (btn) { btn.disabled = false; btn.textContent = 'Strava'; }
+  }
+}
+window.pushActivityToStrava = pushActivityToStrava;
 
 async function deleteActivity(id) {
   if (!confirm('Hapus catatan aktivitas ini?')) return;
@@ -667,8 +731,15 @@ function renderOverview() {
             <div style="font-weight:700;font-size:12.5px;color:var(--text-strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${it.title}</div>
             <div class="muted" style="font-size:11.5px;">${it.date} &middot; ${it.meta}</div>
           </div>
-          <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
             <span class="mono soft" style="font-size:11.5px;font-weight:600;">${it.calories} kkal</span>
+            ${it.kind === 'activity' ? (
+              it.strava_activity_id
+                ? `<a class="btn btn-coral btn-sm" style="padding:3px 7px;font-size:10.5px;" href="https://www.strava.com/activities/${it.strava_activity_id}" target="_blank" title="Lihat di Strava">Strava &#8599;</a>`
+                : (APP.user?.strava_connected
+                  ? `<button type="button" class="btn btn-coral btn-sm" style="padding:3px 7px;font-size:10.5px;" onclick="pushActivityToStrava(${it.id}, this)" title="Kirim ke Strava">Strava</button>`
+                  : '')
+            ) : ''}
             ${it.kind === 'activity' ? `<button type="button" class="btn btn-sm btn-ghost" style="padding:4px 7px;" onclick="deleteActivity(${it.id})" title="Hapus">&times;</button>` : ''}
           </div>
         </div>
